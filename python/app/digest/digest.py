@@ -12,6 +12,7 @@ class Digest:
     articles: List[Article]
     created: datetime
     per_source: Dict[str, int] = field(default_factory=dict)
+    duplicates: int = 0
 
     def to_text(self) -> str:
         lines = [self.title]
@@ -24,9 +25,13 @@ class Digest:
                 number += 1
                 lines.append(f"{number}. {article.title}")
                 lines.append(article.link)
+                if article.also_in:
+                    lines.append(f"також: {', '.join(article.also_in)}")
         if self.per_source:
             stats = ", ".join(f"{source} — {count}" for source, count in self.per_source.items())
             lines += ["", f"Новин за джерелами: {stats}"]
+        if self.duplicates:
+            lines.append(f"Прибрано дублікатів: {self.duplicates}")
         return "\n".join(lines)
 
     def _grouped(self) -> Dict[str, List[Article]]:
@@ -40,7 +45,7 @@ class DigestBuilder:
     def __init__(self, max_articles: int = 20):
         self._max_articles = max_articles
 
-    def build(self, articles: List[Article], keyword: str) -> Digest:
+    def build(self, articles: List[Article], keyword: str, duplicates: int = 0) -> Digest:
         now = datetime.now()
         ordered = sorted(articles, key=self._sort_key, reverse=True)
         topic = f" «{keyword}»" if keyword else ""
@@ -48,7 +53,13 @@ class DigestBuilder:
         if len(articles) > self._max_articles:
             title += f", показано {self._max_articles}"
         per_source = dict(Counter(article.source for article in articles).most_common())
-        return Digest(title=title, articles=ordered[: self._max_articles], created=now, per_source=per_source)
+        return Digest(
+            title=title,
+            articles=ordered[: self._max_articles],
+            created=now,
+            per_source=per_source,
+            duplicates=duplicates,
+        )
 
     @staticmethod
     def _sort_key(article: Article) -> float:

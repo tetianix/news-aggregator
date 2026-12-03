@@ -1,6 +1,6 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
 
 @dataclass
@@ -12,3 +12,4 @@ class Article:
     published: Optional[datetime]
     source: str
     text: str
+    also_in: List[str] = field(default_factory=list)
