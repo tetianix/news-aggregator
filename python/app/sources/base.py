@@ -4,6 +4,10 @@ from typing import List
 from app.models.article import Article
 
 
+class SourceError(Exception):
+    pass
+
+
 class FeedSource(ABC):
     @property
     @abstractmethod

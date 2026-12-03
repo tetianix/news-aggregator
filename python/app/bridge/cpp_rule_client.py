@@ -29,7 +29,7 @@ class CppRuleClient:
             ],
         }
         result = self._post("/filter", payload)
-        matched = set(result["matched"])
+        matched = set(result.get("matched", []))
         return [article for index, article in enumerate(articles) if str(index) in matched]
 
     def deduplicate(self, articles: List[Article], shingle_size: int, threshold: float) -> List[List[Article]]:
@@ -42,7 +42,10 @@ class CppRuleClient:
             ],
         }
         result = self._post("/dedup", payload)
-        return [[articles[int(index)] for index in group] for group in result["groups"]]
+        groups = result.get("groups")
+        if groups is None:
+            raise RuleServerError("C++-сервер не підтримує пошук дублікатів, перезбери і перезапусти rule_server")
+        return [[articles[int(index)] for index in group] for group in groups]
 
     def _post(self, path: str, payload: dict) -> dict:
         request = urllib.request.Request(
@@ -52,12 +55,22 @@ class CppRuleClient:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=10) as response:
+            with urllib.request.urlopen(request, timeout=30) as response:
                 return json.loads(response.read())
         except urllib.error.HTTPError as error:
-            message = json.loads(error.read() or b"{}").get("error", str(error))
-            raise RuleServerError(f"C++-сервер відхилив запит: {message}") from None
-        except urllib.error.URLError:
+            if error.code == 404:
+                raise RuleServerError(f"C++-сервер не знає {path}: перезбери і перезапусти rule_server") from None
+            raise RuleServerError(f"C++-сервер відхилив запит: {self._error_message(error)}") from None
+        except (urllib.error.URLError, OSError):
             raise RuleServerError(
                 f"C++-сервер не відповідає на {self._base_url}. Запусти cpp/build/rule_server"
             ) from None
+        except ValueError:
+            raise RuleServerError("C++-сервер повернув незрозумілу відповідь") from None
+
+    @staticmethod
+    def _error_message(error: urllib.error.HTTPError) -> str:
+        try:
+            return json.loads(error.read()).get("error", str(error))
+        except (ValueError, AttributeError):
+            return str(error)

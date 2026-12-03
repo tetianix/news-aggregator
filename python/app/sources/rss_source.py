@@ -15,14 +15,15 @@ class RssSource(HttpFeedSource):
         articles = []
         for item in root.iter("item"):
             link = self._text(item, "link")
+            text = self._clean_html(self._text(item, "description"))
             articles.append(Article(
                 id=self._text(item, "guid") or link,
-                title=self._text(item, "title"),
+                title=self._title(self._text(item, "title"), text),
                 link=link,
                 author=self._text(item, "author") or self._text(item, DC_CREATOR),
                 published=self._date(self._text(item, "pubDate")),
                 source=self.name,
-                text=self._clean_html(self._text(item, "description")),
+                text=text,
             ))
         return articles
 

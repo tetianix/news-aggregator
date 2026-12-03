@@ -30,9 +30,13 @@ std::vector<Article> read_articles(const json& body) {
     return articles;
 }
 
+std::string to_text(const json& value) {
+    return value.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
 void send_error(httplib::Response& res, const std::exception& error) {
     res.status = 400;
-    res.set_content(json{{"error", error.what()}}.dump(), "application/json");
+    res.set_content(to_text(json{{"error", error.what()}}), "application/json");
 }
 
 }
@@ -61,7 +65,7 @@ int main(int argc, char* argv[]) {
 
             json result;
             result["matched"] = engine.filter(articles, *rule);
-            res.set_content(result.dump(), "application/json");
+            res.set_content(to_text(result), "application/json");
         } catch (const std::exception& e) {
             send_error(res, e);
         }
@@ -79,7 +83,7 @@ int main(int argc, char* argv[]) {
 
             json result;
             result["groups"] = deduplicator.group(articles);
-            res.set_content(result.dump(), "application/json");
+            res.set_content(to_text(result), "application/json");
         } catch (const std::exception& e) {
             send_error(res, e);
         }

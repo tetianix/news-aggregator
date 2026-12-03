@@ -14,14 +14,15 @@ class AtomSource(HttpFeedSource):
         articles = []
         for entry in root.iter(f"{ATOM}entry"):
             link = self._link(entry)
+            text = self._clean_html(self._content(entry))
             articles.append(Article(
                 id=self._text(entry, "id") or link,
-                title=self._text(entry, "title"),
+                title=self._title(self._text(entry, "title"), text),
                 link=link,
                 author=self._text(entry, "author/name"),
                 published=self._date(self._text(entry, "published") or self._text(entry, "updated")),
                 source=self.name,
-                text=self._clean_html(self._content(entry)),
+                text=text,
             ))
         return articles
 

@@ -19,4 +19,7 @@ class DigestPublisher:
 
     async def publish(self, digest: Digest) -> None:
         for channel in self._channels:
-            await channel.deliver(digest)
+            try:
+                await channel.deliver(digest)
+            except Exception as error:
+                print(f"Не вдалося надіслати через {type(channel).__name__}: {error}")
