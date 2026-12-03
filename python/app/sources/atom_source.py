@@ -21,7 +21,7 @@ class AtomSource(HttpFeedSource):
                 author=self._text(entry, "author/name"),
                 published=self._date(self._text(entry, "published") or self._text(entry, "updated")),
                 source=self.name,
-                text=self._clean_html(self._text(entry, "content") or self._text(entry, "summary")),
+                text=self._clean_html(self._content(entry)),
             ))
         return articles
 
@@ -30,6 +30,16 @@ class AtomSource(HttpFeedSource):
         full_path = "/".join(f"{ATOM}{part}" for part in path.split("/"))
         value = entry.findtext(full_path)
         return value.strip() if value else ""
+
+    @staticmethod
+    def _content(entry: ET.Element) -> str:
+        for tag in ("content", "summary"):
+            element = entry.find(f"{ATOM}{tag}")
+            if element is not None:
+                text = "".join(element.itertext()).strip()
+                if text:
+                    return text
+        return ""
 
     @staticmethod
     def _link(entry: ET.Element) -> str:

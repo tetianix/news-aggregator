@@ -31,7 +31,10 @@ def main() -> None:
         sys.exit(f"Помилка в правилі «{expression}»: {error}")
 
     factory = SourceFactory()
-    sources = [factory.create(item) for item in config.get("sources", [])]
+    try:
+        sources = [factory.create(item) for item in config.get("sources", [])]
+    except (KeyError, ValueError) as error:
+        sys.exit(f"Помилка в списку джерел у конфігу: {error}")
     print(f"Конфіг: {config_path().name}, джерел: {len(sources)}")
     print(f"Правило: {expression}")
 
