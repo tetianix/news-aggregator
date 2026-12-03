@@ -1,29 +1,76 @@
 import json
+import urllib.error
 import urllib.request
 from typing import List
 
 from app.models.article import Article
 
 
+class RuleServerError(RuntimeError):
+    pass
+
+
 class CppRuleClient:
     def __init__(self, base_url: str):
         self._base_url = base_url.rstrip("/")
 
-    def filter(self, articles: List[Article], keyword: str) -> List[Article]:
+    def filter(self, articles: List[Article], rule: dict) -> List[Article]:
         payload = {
-            "keyword": keyword.lower(),
+            "rule": rule,
+            "articles": [
+                {
+                    "id": str(index),
+                    "text": f"{article.title} {article.text}".lower(),
+                    "source": article.source.lower(),
+                    "author": article.author.lower(),
+                    "published": article.published.date().isoformat() if article.published else "",
+                }
+                for index, article in enumerate(articles)
+            ],
+        }
+        result = self._post("/filter", payload)
+        matched = set(result.get("matched", []))
+        return [article for index, article in enumerate(articles) if str(index) in matched]
+
+    def deduplicate(self, articles: List[Article], shingle_size: int, threshold: float) -> List[List[Article]]:
+        payload = {
+            "shingle_size": shingle_size,
+            "threshold": threshold,
             "articles": [
                 {"id": str(index), "text": f"{article.title} {article.text}".lower()}
                 for index, article in enumerate(articles)
             ],
         }
+        result = self._post("/dedup", payload)
+        groups = result.get("groups")
+        if groups is None:
+            raise RuleServerError("C++-сервер не підтримує пошук дублікатів, перезбери і перезапусти rule_server")
+        return [[articles[int(index)] for index in group] for group in groups]
+
+    def _post(self, path: str, payload: dict) -> dict:
         request = urllib.request.Request(
-            f"{self._base_url}/filter",
+            f"{self._base_url}{path}",
             data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=10) as response:
-            result = json.loads(response.read())
-        matched = set(result["matched"])
-        return [article for index, article in enumerate(articles) if str(index) in matched]
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                raise RuleServerError(f"C++-сервер не знає {path}: перезбери і перезапусти rule_server") from None
+            raise RuleServerError(f"C++-сервер відхилив запит: {self._error_message(error)}") from None
+        except (urllib.error.URLError, OSError):
+            raise RuleServerError(
+                f"C++-сервер не відповідає на {self._base_url}. Запусти cpp/build/rule_server"
+            ) from None
+        except ValueError:
+            raise RuleServerError("C++-сервер повернув незрозумілу відповідь") from None
+
+    @staticmethod
+    def _error_message(error: urllib.error.HTTPError) -> str:
+        try:
+            return json.loads(error.read()).get("error", str(error))
+        except (ValueError, AttributeError):
+            return str(error)

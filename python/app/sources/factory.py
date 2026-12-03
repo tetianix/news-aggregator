@@ -15,8 +15,14 @@ class SourceFactory:
     }
 
     def create(self, config: dict) -> FeedSource:
-        source_type = str(config.get("type", "")).lower()
+        if not isinstance(config, dict):
+            raise ValueError(f"джерело має бути набором полів name, type, url, а не «{config}»")
+        name = config.get("name") or config.get("url") or "?"
+        for key in ("type", "url"):
+            if not config.get(key):
+                raise ValueError(f"у джерела «{name}» немає поля {key}")
+        source_type = str(config["type"]).lower()
         source_class = self._types.get(source_type)
         if source_class is None:
-            raise ValueError(f"Невідомий тип джерела «{source_type}» у {config.get('name', '?')}")
-        return source_class(config["url"], config["name"])
+            raise ValueError(f"невідомий тип джерела «{source_type}» у «{name}», можна rss, atom або json")
+        return source_class(str(config["url"]), str(name))

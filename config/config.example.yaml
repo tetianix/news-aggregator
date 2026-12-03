@@ -14,7 +14,11 @@ sources:
 
 rules:
   - name: python-ai
-    match: "(keyword:python OR keyword:ШІ) AND NOT keyword:політика"
+    match: "(python OR ШІ) AND NOT політика"
+
+dedup:
+  shingle_size: 2
+  threshold: 0.5
 
 digest:
   period: day
