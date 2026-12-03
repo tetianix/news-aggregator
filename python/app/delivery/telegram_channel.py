@@ -17,8 +17,13 @@ class TelegramChannel(DeliveryChannel):
     async def deliver(self, digest: Digest) -> None:
         bot = Bot(token=self._token)
         try:
-            for part in self._split(digest.to_text()):
-                await bot.send_message(chat_id=self._chat_id, text=part, link_preview_options=LinkPreviewOptions(is_disabled=True))
+            for part in self._split(digest.to_html()):
+                await bot.send_message(
+                    chat_id=self._chat_id,
+                    text=part,
+                    parse_mode="HTML",
+                    link_preview_options=LinkPreviewOptions(is_disabled=True),
+                )
         finally:
             await bot.session.close()
 

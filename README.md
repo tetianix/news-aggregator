@@ -209,10 +209,19 @@ classDiagram
         +build(articles, rule, duplicates) Digest
     }
     class Digest {
-        +title
+        +rule
         +articles
+        +render(style) str
         +to_text() str
+        +to_html() str
     }
+    class PlainStyle {
+        +bold(text)
+        +link(title, url)
+    }
+    class HtmlStyle
+    PlainStyle <|-- HtmlStyle
+    Digest ..> PlainStyle
     class DigestPublisher {
         +subscribe(channel)
         +publish(digest)
@@ -236,10 +245,11 @@ classDiagram
 | Adapter | структурний | `FeedSource`, `RssSource`, `AtomSource`, `JsonFeedSource` | кожен формат стрічки записує новини по-своєму, а решта програми працює тільки з `Article` |
 | Observer | поведінковий | `DigestPublisher`, `DeliveryChannel` | дайджест не знає, куди його шлють; канали підписуються і отримують його самі |
 | Composite | структурний | `Rule`, `CompositeRule`, `AndRule`, `OrRule`, `NotRule` (C++) | правила складаються з інших правил, і з усім деревом працюємо як з одним правилом |
+| Strategy | поведінковий | `PlainStyle`, `HtmlStyle` | один і той самий дайджест виводиться в консоль простим текстом, а в Telegram з HTML-розміткою; стиль передається в `render`, і `Digest` не знає, куди його виводять |
 | Decorator | структурний | `CachedSource` (план) | кеш і офлайн-режим додаються поверх будь-якого джерела без його зміни |
 | Factory Method | породжувальний | `SourceFactory` | джерело потрібного типу створюється з конфігу, і код, який завантажує новини, не знає про конкретні класи |
 
-Adapter, Observer, Factory Method і Composite вже є в коді, Decorator буде наступним.
+Adapter, Observer, Factory Method, Composite і Strategy вже є в коді, Decorator буде наступним.
 Окрема діаграма для кожного патерну: [docs/patterns.md](docs/patterns.md).
 
 ## Ризики
