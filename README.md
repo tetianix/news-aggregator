@@ -11,12 +11,13 @@
 
 1. Програма бере стрічки з кількох сайтів (RSS, Atom, JSON Feed), список задається в `config/config.yaml`.
 2. Кожну новину перетворює в картку `Article`: назва, посилання, автор, дата, текст.
-3. Кожна новина перевіряється правилом, наприклад чи є в ній слово «python». Перевірка на C++.
-4. Новини, що підійшли, збираються в одну добірку (дайджест).
-5. Дайджест надсилається в Telegram.
+3. Кожна новина перевіряється правилом, наприклад `(python OR ШІ) AND NOT політика`. Перевірка на C++.
+4. C++ знаходить однакові новини з різних сайтів, і з кожної групи в дайджест іде одна.
+5. Новини, що лишилися, збираються в одну добірку (дайджест).
+6. Дайджест надсилається в Telegram.
 
-Спочатку це працювало для однієї стрічки і одного правила. Зараз уже є кілька джерел і всі три формати,
-далі складні правила, дублікати і кеш.
+Спочатку це працювало для однієї стрічки і одного слова. Зараз є кілька джерел, всі три формати,
+складні правила і пошук дублікатів, далі кеш і інтерфейс.
 
 ## Функції
 
@@ -68,17 +69,21 @@ Inoreader шукає дублікати по посиланню або по за
 Дві програми, які спілкуються через REST API:
 
 - **Python** (основна програма): читає стрічки, робить картки новин, збирає дайджест, надсилає в Telegram.
-- **C++** (сервер на cpp-httplib): перевіряє правила, далі тут буде пошук дублікатів.
+- **C++** (сервер на cpp-httplib): перевіряє правила і шукає дублікати.
 
 ```
 Python                                   C++
 config.yaml -> SourceFactory -> RssSource / AtomSource / JsonFeedSource
-SourceLoader (паралельно) -> Article -> CppRuleClient --POST /filter--> RuleEngine + KeywordRule
-                              <-------- {"matched": [...]}
-DigestBuilder -> Digest -> DigestPublisher -> ConsoleChannel, TelegramChannel
+SourceLoader (паралельно) -> Article
+RuleParser: рядок правила -> дерево JSON
+CppRuleClient --POST /filter (правило + новини)--> RuleFactory -> RuleEngine
+              <-------- {"matched": [...]}
+CppRuleClient --POST /dedup (новини)-------------> Deduplicator (шингли, Жаккар)
+              <-------- {"groups": [[...], ...]}
+DuplicateMerger -> DigestBuilder -> Digest -> DigestPublisher -> ConsoleChannel, TelegramChannel
 ```
 
-Python надсилає новини і ключове слово в JSON, C++ повертає id новин, які підійшли.
+Python розбирає рядок правила в дерево і надсилає його разом з новинами в JSON. C++ будує з дерева об'єкти правил і повертає id новин, які підійшли. Потім Python надсилає ці новини на `/dedup`, а C++ повертає групи однакових новин.
 
 ## Діаграма класів
 
@@ -127,9 +132,17 @@ classDiagram
     }
     SourceLoader o-- FeedSource
 
-    class CppRuleClient {
-        +filter(articles, keyword) list~Article~
+    class RuleParser {
+        +parse(expression) dict
     }
+    class CppRuleClient {
+        +filter(articles, rule) list~Article~
+        +deduplicate(articles, size, threshold) groups
+    }
+    class DuplicateMerger {
+        +merge(groups) MergeResult
+    }
+    CppRuleClient ..> RuleParser
 
     class Rule {
         <<abstract, C++>>
@@ -138,31 +151,62 @@ classDiagram
     class KeywordRule {
         <<C++>>
     }
+    class SourceRule {
+        <<C++>>
+    }
+    class AuthorRule {
+        <<C++>>
+    }
+    class DateRule {
+        <<C++>>
+    }
+    class CompositeRule {
+        <<abstract, C++>>
+        +add(rule)
+    }
     class AndRule {
-        <<план, C++>>
+        <<C++>>
     }
     class OrRule {
-        <<план, C++>>
+        <<C++>>
     }
     class NotRule {
-        <<план, C++>>
+        <<C++>>
+    }
+    class RuleFactory {
+        <<C++>>
+        +create(json) Rule
+    }
+    class Deduplicator {
+        <<C++>>
+        +group(articles) groups
+    }
+    class Shingler {
+        <<C++>>
+        +shingles(words) set
     }
     class RuleEngine {
         <<C++>>
         +filter(articles, rule) list~id~
     }
     Rule <|-- KeywordRule
-    Rule <|-- AndRule
-    Rule <|-- OrRule
+    Rule <|-- SourceRule
+    Rule <|-- AuthorRule
+    Rule <|-- DateRule
+    Rule <|-- CompositeRule
+    CompositeRule <|-- AndRule
+    CompositeRule <|-- OrRule
     Rule <|-- NotRule
-    AndRule o-- Rule
-    OrRule o-- Rule
+    CompositeRule o-- Rule
     NotRule o-- Rule
+    RuleFactory ..> Rule : створює
     RuleEngine ..> Rule
+    Deduplicator --> Shingler
     CppRuleClient ..> RuleEngine : REST
+    CppRuleClient ..> Deduplicator : REST
 
     class DigestBuilder {
-        +build(articles, keyword) Digest
+        +build(articles, rule, duplicates) Digest
     }
     class Digest {
         +title
@@ -191,25 +235,25 @@ classDiagram
 |---|---|---|---|
 | Adapter | структурний | `FeedSource`, `RssSource`, `AtomSource`, `JsonFeedSource` | кожен формат стрічки записує новини по-своєму, а решта програми працює тільки з `Article` |
 | Observer | поведінковий | `DigestPublisher`, `DeliveryChannel` | дайджест не знає, куди його шлють; канали підписуються і отримують його самі |
-| Composite | структурний | `Rule`, `AndRule`, `OrRule`, `NotRule` (план) | правила складаються з інших правил, і з усім деревом працюємо як з одним правилом |
+| Composite | структурний | `Rule`, `CompositeRule`, `AndRule`, `OrRule`, `NotRule` (C++) | правила складаються з інших правил, і з усім деревом працюємо як з одним правилом |
 | Decorator | структурний | `CachedSource` (план) | кеш і офлайн-режим додаються поверх будь-якого джерела без його зміни |
 | Factory Method | породжувальний | `SourceFactory` | джерело потрібного типу створюється з конфігу, і код, який завантажує новини, не знає про конкретні класи |
 
-Adapter, Observer і Factory Method вже є в коді, Composite і Decorator будуть наступними.
+Adapter, Observer, Factory Method і Composite вже є в коді, Decorator буде наступним.
 Окрема діаграма для кожного патерну: [docs/patterns.md](docs/patterns.md).
 
 ## Ризики
 
-- **Українські літери в C++.** Поки текст переводиться в нижній регістр у Python, а C++ шукає підрядок. Для пошуку дублікатів треба буде розбивати текст на слова в UTF-8 вже в C++.
+- **Українські літери в C++.** У C++ немає зручної роботи з UTF-8, тому текст розбивається на слова своєю функцією `split_words`, а в нижній регістр переводиться ще в Python.
 - **Різні формати стрічок.** У RSS, Atom і JSON Feed по-різному записані дати й автори, а реальні стрічки бувають неповні.
 - **Поріг для дублікатів.** Яке значення Жаккара вважати дублікатом, треба підбирати на справжніх новинах.
-- **C++-сервер має бути запущений.** Якщо він вимкнений, Python не зможе відфільтрувати новини. Потрібна нормальна помилка.
+- **C++-сервер має бути запущений.** Якщо він вимкнений, Python не зможе відфільтрувати новини. Зараз програма пише зрозуміле повідомлення, як його запустити.
 - **Обмеження Telegram.** Повідомлення до 4096 символів, тому в дайджесті поки максимум 20 новин.
 - **Мережа.** Без інтернету стрічка не завантажиться, поки немає кешу.
 
 ## Що зараз працює
 
-Кілька джерел з конфігу (RSS, Atom, JSON Feed) завантажуються паралельно → картки `Article` → C++ перевіряє ключове слово → дайджест, згрупований за джерелами, зі статистикою → консоль і Telegram.
+Кілька джерел з конфігу (RSS, Atom, JSON Feed) завантажуються паралельно → картки `Article` → C++ перевіряє правило з І / АБО / НЕ → C++ шукає дублікати → дайджест, згрупований за джерелами, зі статистикою → консоль і Telegram.
 
 Якщо якийсь сайт не відповідає, програма пише про це в консоль і працює з рештою джерел.
 
@@ -243,7 +287,7 @@ sources:
 
 **4. Одне джерело не ламає все.** Якщо сайт не відповідає, помилка пишеться в консоль, а решта джерел працює як звичайно. Далі новини такого джерела братимуться з кешу в SQLite.
 
-**5. Усі новини йдуть в один список.** У кожної картки `Article` є поле `source`, тому завжди видно, звідки новина. Дайджест групує новини за джерелами і внизу показує, скільки новин прийшло з кожного. Далі C++ шукатиме дублікати між джерелами.
+**5. Усі новини йдуть в один список.** У кожної картки `Article` є поле `source`, тому завжди видно, звідки новина. Дайджест групує новини за джерелами і внизу показує, скільки новин прийшло з кожного. C++ шукає дублікати між джерелами, і під новиною видно, на яких ще сайтах вона була.
 
 ```
 config.yaml -> SourceFactory -> RssSource / AtomSource / JsonFeedSource
@@ -251,10 +295,36 @@ config.yaml -> SourceFactory -> RssSource / AtomSource / JsonFeedSource
             -> C++: правила і дублікати -> дайджест -> Telegram
 ```
 
+## Правила
+
+Правило задається рядком у `config.yaml` (поле `match`) або через змінну `RULE`.
+
+| Що | Приклад |
+|---|---|
+| слово | `python` |
+| фраза | `"machine learning"` |
+| джерело | `source:DOU`, `source:"CPython releases"` |
+| автор | `author:hugovk` |
+| дата від / до | `from:2026-11-20`, `to:2026-11-30` |
+| І | `AND` або `І`, або просто два слова поруч |
+| АБО | `OR` або `АБО` |
+| НЕ | `NOT` або `НЕ` |
+| дужки | `(python OR ШІ) AND NOT політика` |
+
+Python розбирає рядок у дерево (`RuleParser`), а C++ з цього дерева будує об'єкти `AndRule`, `OrRule`, `NotRule`, `KeywordRule` та інші (`RuleFactory`) і перевіряє кожну новину (Composite). Слова шукаються цілими, тому `ai` не знайдеться всередині `said`.
+
+## Дублікати
+
+Одна новина часто є на кількох сайтах. C++ розбиває текст кожної новини на шингли (по 2 слова поспіль) і рахує коефіцієнт Жаккара для кожної пари: частку спільних шинглів серед усіх. Якщо він не менший за `threshold` з конфігу (зараз 0.5), новини потрапляють в одну групу. У дайджест іде одна новина з групи, а під нею написано, на яких ще сайтах вона була.
+
+```yaml
+dedup:
+  shingle_size: 2
+  threshold: 0.5
+```
+
 ## Далі
 
-- правила з І / АБО / НЕ на C++ (Composite)
-- пошук дублікатів на C++
 - кеш і офлайн-режим (Decorator)
 - найчастіші ключові слова в дайджесті
 - інтерфейс у терміналі
@@ -295,7 +365,7 @@ python -m app.main
 | Змінна | Що це | За замовчуванням |
 |---|---|---|
 | `CONFIG` | шлях до конфігу | `config/config.yaml` |
-| `KEYWORD` | ключове слово | `python` |
+| `RULE` | правило | перше правило з конфігу |
 | `CPP_URL` | адреса C++-сервера | `http://127.0.0.1:8080` |
 | `TELEGRAM_BOT_TOKEN` | токен бота | не задано, тоді тільки консоль |
 | `TELEGRAM_CHAT_ID` | id чату | не задано |
@@ -303,5 +373,22 @@ python -m app.main
 Наприклад:
 
 ```
-KEYWORD=ші python -m app.main
+RULE='(python OR ШІ) AND NOT політика' python -m app.main
+```
+
+## Тести
+
+C++ (правила, шингли, Жаккар, дублікати):
+
+```
+cd cpp
+cmake --build build
+./build/engine_tests
+```
+
+Python (розбір правил, злиття дублікатів):
+
+```
+cd python
+python -m unittest discover tests
 ```

@@ -63,9 +63,9 @@ classDiagram
     DeliveryChannel <|-- TelegramChannel
 ```
 
-## Composite (структурний, план)
+## Composite (структурний)
 
-Правила І / АБО / НЕ складаються з інших правил. `RuleEngine` працює з будь-яким правилом через `matches`, не знаючи, просте воно чи складене. Зараз є `KeywordRule`, складені правила будуть наступними.
+Правила І / АБО / НЕ складаються з інших правил. `RuleEngine` працює з будь-яким правилом через `matches`, не знаючи, просте воно чи складене. Дерево правил будує `RuleFactory` з JSON, який надсилає Python.
 
 ```mermaid
 classDiagram
@@ -74,35 +74,39 @@ classDiagram
         +matches(article) bool
     }
     class KeywordRule {
-        -keyword_
+        -words_
         +matches(article) bool
     }
+    class CompositeRule {
+        <<abstract>>
+        -rules_
+        +add(rule)
+    }
     class AndRule {
-        <<план>>
-        -rules
         +matches(article) bool
     }
     class OrRule {
-        <<план>>
-        -rules
         +matches(article) bool
     }
     class NotRule {
-        <<план>>
-        -rule
+        -rule_
         +matches(article) bool
+    }
+    class RuleFactory {
+        +create(json) Rule
     }
     class RuleEngine {
         +filter(articles, rule) list~id~
     }
     Rule <|-- KeywordRule
-    Rule <|-- AndRule
-    Rule <|-- OrRule
+    Rule <|-- CompositeRule
+    CompositeRule <|-- AndRule
+    CompositeRule <|-- OrRule
     Rule <|-- NotRule
-    AndRule o-- Rule
-    OrRule o-- Rule
+    CompositeRule o-- Rule
     NotRule o-- Rule
     RuleEngine ..> Rule
+    RuleFactory ..> Rule : створює
 ```
 
 ## Decorator (структурний, план)
