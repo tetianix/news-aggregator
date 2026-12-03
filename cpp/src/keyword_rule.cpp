@@ -1,9 +1,14 @@
 #include "keyword_rule.h"
 
-#include <utility>
+#include <algorithm>
 
-KeywordRule::KeywordRule(std::string keyword) : keyword_(std::move(keyword)) {}
+#include "text_utils.h"
 
-bool KeywordRule::matches(const ArticleText& article) const {
-    return article.text.find(keyword_) != std::string::npos;
+KeywordRule::KeywordRule(const std::string& keyword) : words_(split_words(keyword)) {}
+
+bool KeywordRule::matches(const Article& article) const {
+    if (words_.empty()) {
+        return true;
+    }
+    return std::search(article.words.begin(), article.words.end(), words_.begin(), words_.end()) != article.words.end();
 }

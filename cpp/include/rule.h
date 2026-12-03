@@ -1,14 +1,19 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
-struct ArticleText {
+struct Article {
     std::string id;
     std::string text;
+    std::string source;
+    std::string author;
+    std::string published;
+    std::vector<std::string> words;
 };
 
 class Rule {
 public:
     virtual ~Rule() = default;
-    virtual bool matches(const ArticleText& article) const = 0;
+    virtual bool matches(const Article& article) const = 0;
 };

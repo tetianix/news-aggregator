@@ -1,14 +1,15 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "rule.h"
 
 class KeywordRule : public Rule {
 public:
-    explicit KeywordRule(std::string keyword);
-    bool matches(const ArticleText& article) const override;
+    explicit KeywordRule(const std::string& keyword);
+    bool matches(const Article& article) const override;
 
 private:
-    std::string keyword_;
+    std::vector<std::string> words_;
 };

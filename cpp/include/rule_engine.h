@@ -7,5 +7,5 @@
 
 class RuleEngine {
 public:
-    std::vector<std::string> filter(const std::vector<ArticleText>& articles, const Rule& rule) const;
+    std::vector<std::string> filter(std::vector<Article>& articles, const Rule& rule) const;
 };
