@@ -5,16 +5,28 @@ sources:
   - name: AIN.UA
     type: rss
     url: https://ain.ua/feed/
+  - name: ITC.ua
+    type: rss
+    url: https://itc.ua/feed/
+  - name: Mezha
+    type: rss
+    url: https://mezha.media/feed/
+  - name: Hacker News
+    type: rss
+    url: https://hnrss.org/frontpage
+  - name: Real Python
+    type: atom
+    url: https://realpython.com/atom.xml
   - name: CPython releases
     type: atom
     url: https://github.com/python/cpython/releases.atom
-  - name: JSON Feed
+  - name: Daring Fireball
     type: json
-    url: https://www.jsonfeed.org/feed.json
+    url: https://daringfireball.net/feeds/json
 
 rules:
   - name: python-ai
-    match: "(python OR ШІ) AND NOT політика"
+    match: "(python OR ШІ OR AI) AND NOT політика"
 
 dedup:
   shingle_size: 2

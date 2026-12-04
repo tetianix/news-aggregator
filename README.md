@@ -280,15 +280,12 @@ sources:
   - name: DOU
     type: rss
     url: https://dou.ua/feed/
-  - name: AIN.UA
-    type: rss
-    url: https://ain.ua/feed/
-  - name: CPython releases
+  - name: Real Python
     type: atom
-    url: https://github.com/python/cpython/releases.atom
-  - name: JSON Feed
+    url: https://realpython.com/atom.xml
+  - name: Daring Fireball
     type: json
-    url: https://www.jsonfeed.org/feed.json
+    url: https://daringfireball.net/feeds/json
 ```
 
 **2. Потрібний клас створює фабрика.** `SourceFactory` дивиться на поле `type` і створює `RssSource`, `AtomSource` або `JsonFeedSource`. Щоб додати новий формат, досить нового класу і одного рядка у фабриці (Factory Method). Завантаження сторінки спільне для всіх форматів і лежить у `HttpFeedSource`, кожен формат пише тільки свій `_parse`.
