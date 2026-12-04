@@ -1,5 +1,7 @@
 import asyncio
+import io
 import unittest
+from contextlib import redirect_stdout
 
 from app.delivery.base import DeliveryChannel, DigestPublisher
 from app.digest.digest import DigestBuilder
@@ -25,8 +27,11 @@ class DigestPublisherTest(unittest.TestCase):
         publisher.subscribe(BrokenChannel())
         publisher.subscribe(recording)
         digest = DigestBuilder().build([], "python")
-        asyncio.run(publisher.publish(digest))
+        output = io.StringIO()
+        with redirect_stdout(output):
+            asyncio.run(publisher.publish(digest))
         self.assertEqual(recording.received, [digest])
+        self.assertIn("BrokenChannel", output.getvalue())
 
 
 if __name__ == "__main__":
