@@ -335,7 +335,7 @@ classDiagram
 
 Як це працює:
 
-**1. Список джерел у конфігу.** Не в коді, а у файлі `config/config.yaml`: назва, тип і адреса кожного джерела. У прикладі конфігу 72 джерела: українські ІТ-медіа (DOU, AIN.UA, dev.ua…) і новини (Українська правда, Укрінформ, NV, ТСН, BBC Україна…), світові новини (BBC, The Guardian, New York Times, Al Jazeera, NPR, Euronews), технології, наука (NASA, Quanta, Phys.org), книжки (Читомо, Book Riot, Literary Hub, Reactor), б'юті й мода (Allure, Vogue, Glamour, ELLE, Glossy), новини про зірок (TMZ, Just Jared, HELLO!, Viva), кіно, музика, ігри, дизайн, подорожі, їжа і блоги для розробників. Нове джерело додається одним записом у конфігу.
+**1. Список джерел у конфігу.** Не в коді, а у файлі `config/config.yaml`: назва, тип і адреса кожного джерела. У прикладі конфігу 71 джерело: українські ІТ-медіа (DOU, AIN.UA, dev.ua…) і новини (Українська правда, Укрінформ, NV, ТСН, BBC Україна…), світові новини (BBC, The Guardian, New York Times, Al Jazeera, NPR, Euronews), технології, наука (NASA, Quanta, Phys.org), книжки (Читомо, Book Riot, Literary Hub, Reactor), б'юті й мода (Allure, Vogue, Glamour, ELLE, Glossy), новини про зірок (TMZ, Just Jared, HELLO!, Viva), кіно, музика, ігри, дизайн, подорожі, їжа і блоги для розробників. Нове джерело додається одним записом у конфігу.
 
 ```yaml
 sources:

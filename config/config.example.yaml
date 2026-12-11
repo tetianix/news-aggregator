@@ -8,9 +8,6 @@ sources:
   - name: dev.ua
     type: rss
     url: https://dev.ua/rss
-  - name: ITC.ua
-    type: rss
-    url: https://itc.ua/feed/
   - name: Mezha
     type: rss
     url: https://mezha.media/feed/
