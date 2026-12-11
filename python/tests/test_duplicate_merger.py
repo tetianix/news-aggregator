@@ -19,6 +19,12 @@ class DuplicateMergerTest(unittest.TestCase):
         self.assertEqual(first.also_in, ["AIN.UA"])
         self.assertEqual(other.also_in, [])
 
+    def test_also_in_skips_own_source_and_repeats(self):
+        first = article("DOU", "a")
+        result = DuplicateMerger().merge([[first, article("DOU", "b"), article("AIN", "c"), article("AIN", "d")]])
+        self.assertEqual(first.also_in, ["AIN"])
+        self.assertEqual(result.duplicates, 3)
+
 
 if __name__ == "__main__":
     unittest.main()
