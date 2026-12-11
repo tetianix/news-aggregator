@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Dict, List, Tuple
 
-from app.digest.styles import HtmlStyle, PlainStyle
+from app.digest.styles import DigestStyle, HtmlStyle, PlainStyle
 from app.digest.words import TopWords
 from app.models.article import Article
 
@@ -36,7 +36,7 @@ class Digest:
     def in_order(self) -> List[Article]:
         return [article for articles in self.groups().values() for article in articles]
 
-    def render(self, style: PlainStyle) -> str:
+    def render(self, style: DigestStyle) -> str:
         when = f"{self.period} · {self.created:%d.%m.%Y}" if self.period else f"{self.created:%d.%m.%Y}"
         lines = [f"📰 {style.bold(f'Дайджест за {when}')}"]
         if self.rule:

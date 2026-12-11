@@ -56,6 +56,16 @@ class CoverTest(unittest.TestCase):
         items = [article("DOU", "🚀🚀🚀", 1, "https://dou.ua/1"), article("DOU", "Т" * 300, 2, "https://dou.ua/2")]
         self.assertTrue(DigestCover().render(DigestBuilder().build(items, "python")).startswith(b"\x89PNG"))
 
+    def test_styles_share_one_interface(self):
+        from app.digest.styles import DigestStyle, HtmlStyle, PlainStyle
+        with self.assertRaises(TypeError):
+            DigestStyle()
+        self.assertTrue(isinstance(PlainStyle(), DigestStyle) and isinstance(HtmlStyle(), DigestStyle))
+        self.assertFalse(issubclass(HtmlStyle, PlainStyle))
+        digest = DigestBuilder().build([article("DOU", "C++ & Rust", 1, "https://dou.ua/1")], "python")
+        self.assertIn("C++ & Rust", digest.render(PlainStyle()))
+        self.assertIn("C++ &amp; Rust", digest.render(HtmlStyle()))
+
     def test_only_web_links_become_links(self):
         from app.digest.styles import HtmlStyle
         style = HtmlStyle()
