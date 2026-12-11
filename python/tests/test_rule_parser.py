@@ -48,6 +48,16 @@ class RuleParserTest(unittest.TestCase):
                 with self.assertRaises(RuleSyntaxError):
                     self.parser.parse(expression)
 
+    def test_lowercase_operators_and_limits(self):
+        self.assertEqual(self.parser.parse("python or rust"), self.parser.parse("python OR rust"))
+        self.assertEqual(self.parser.parse("python і не політика"), self.parser.parse("python AND NOT політика"))
+        self.assertEqual(self.parser.parse('"or"'), keyword("or"))
+        self.assertEqual(self.parser.parse("from:2026-1-5"), {"type": "from", "value": "2026-01-05"})
+        for expression in ['"python', 'python"', "(" * 400 + "x" + ")" * 400, "foo:bar", 'x"y"']:
+            with self.subTest(expression=expression[:10]):
+                with self.assertRaises(RuleSyntaxError):
+                    self.parser.parse(expression)
+
 
 if __name__ == "__main__":
     unittest.main()

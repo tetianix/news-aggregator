@@ -109,9 +109,9 @@ classDiagram
     RuleFactory ..> Rule : створює
 ```
 
-## Decorator (структурний, план)
+## Decorator (структурний)
 
-`CachedSource` обгортає будь-яке джерело: зберігає новини і віддає збережені, коли немає мережі. Саме джерело при цьому не змінюється.
+`CachedSource` обгортає будь-яке джерело: після кожного успішного завантаження зберігає новини в SQLite, а коли сайт не відповідає, віддає збережені. Саме джерело при цьому не змінюється, а `SourceLoader` працює з `CachedSource` так само, як із будь-яким `FeedSource`.
 
 ```mermaid
 classDiagram
@@ -121,20 +121,19 @@ classDiagram
     }
     class RssSource
     class CachedSource {
-        <<план>>
         -inner: FeedSource
-        -cache: ArticleCache
+        -repository: ArticleRepository
         +fetch() list~Article~
+        +status() str
     }
-    class ArticleCache {
-        <<план>>
+    class ArticleRepository {
         +save(articles)
-        +load(source) list~Article~
+        +by_source(source) list~Article~
     }
     FeedSource <|-- RssSource
     FeedSource <|-- CachedSource
     CachedSource o-- FeedSource
-    CachedSource --> ArticleCache
+    CachedSource --> ArticleRepository
 ```
 
 ## Factory Method (породжувальний)
@@ -157,4 +156,38 @@ classDiagram
     FeedSource <|-- RssSource
     FeedSource <|-- AtomSource
     FeedSource <|-- JsonFeedSource
+```
+
+## Strategy (поведінковий)
+
+Той самий дайджест виводиться простим текстом у консоль і з HTML-розміткою в Telegram. `Digest.render` отримує об'єкт стилю і викликає його методи `bold`, `link`, `escape`, тому формування тексту написане один раз.
+
+```mermaid
+classDiagram
+    class Digest {
+        +articles list~Article~
+        +render(style) str
+        +to_text() str
+        +to_html() str
+    }
+    class PlainStyle {
+        +escape(text) str
+        +bold(text) str
+        +code(text) str
+        +link(title, url) str
+        +comments(url) str
+    }
+    class HtmlStyle {
+        +escape(text) str
+        +bold(text) str
+        +code(text) str
+        +link(title, url) str
+        +comments(url) str
+    }
+    class ConsoleChannel
+    class TelegramDigestSender
+    Digest ..> PlainStyle : використовує
+    PlainStyle <|-- HtmlStyle
+    ConsoleChannel ..> Digest : to_text()
+    TelegramDigestSender ..> Digest : to_html()
 ```

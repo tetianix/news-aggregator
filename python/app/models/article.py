@@ -13,3 +13,6 @@ class Article:
     source: str
     text: str
     also_in: List[str] = field(default_factory=list)
+    image: str = ""
+    tags: List[str] = field(default_factory=list)
+    comments: str = ""

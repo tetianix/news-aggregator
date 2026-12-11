@@ -6,25 +6,42 @@ from app.models.article import Article
 from app.sources.http_source import HttpFeedSource
 
 ATOM = "{http://www.w3.org/2005/Atom}"
+MEDIA = "{http://search.yahoo.com/mrss/}"
 
 
 class AtomSource(HttpFeedSource):
     def _parse(self, data: bytes) -> List[Article]:
         root = ET.fromstring(data)
+        if root.tag != f"{ATOM}feed":
+            raise ValueError("це не Atom-стрічка")
+        feed_author = self._text(root, "author/name")
         articles = []
         for entry in root.iter(f"{ATOM}entry"):
-            link = self._link(entry)
-            text = self._clean_html(self._content(entry))
+            link = self._link(entry, "alternate")
+            content = self._content(entry)
+            text = self._clean_html(content)
             articles.append(Article(
                 id=self._text(entry, "id") or link,
                 title=self._title(self._text(entry, "title"), text),
                 link=link,
-                author=self._text(entry, "author/name"),
+                author=self._text(entry, "author/name") or feed_author,
                 published=self._date(self._text(entry, "published") or self._text(entry, "updated")),
                 source=self.name,
                 text=text,
+                image=self._image(entry, content),
+                tags=self._unique_tags([category.get("label") or category.get("term") or "" for category in entry.findall(f"{ATOM}category")]),
+                comments=self._link(entry, "replies"),
             ))
         return articles
+
+    def _image(self, entry: ET.Element, content: str) -> str:
+        for link in entry.findall(f"{ATOM}link"):
+            if link.get("rel") == "enclosure" and link.get("type", "").startswith("image/"):
+                return link.get("href", "")
+        for thumbnail in entry.iter(f"{MEDIA}thumbnail"):
+            if thumbnail.get("url") and self._width(thumbnail.get("width")) >= 200:
+                return thumbnail.get("url", "")
+        return self._first_image(content)
 
     @staticmethod
     def _text(entry: ET.Element, path: str) -> str:
@@ -36,16 +53,20 @@ class AtomSource(HttpFeedSource):
     def _content(entry: ET.Element) -> str:
         for tag in ("content", "summary"):
             element = entry.find(f"{ATOM}{tag}")
-            if element is not None:
-                text = "".join(element.itertext()).strip()
-                if text:
-                    return text
+            if element is None:
+                continue
+            if element.get("type") == "xhtml":
+                text = ET.tostring(element, encoding="unicode", method="html")
+            else:
+                text = element.text or ""
+            if text.strip():
+                return text.strip()
         return ""
 
     @staticmethod
-    def _link(entry: ET.Element) -> str:
+    def _link(entry: ET.Element, rel: str) -> str:
         for link in entry.findall(f"{ATOM}link"):
-            if link.get("rel", "alternate") == "alternate":
+            if link.get("rel", "alternate") == rel:
                 return link.get("href", "")
         return ""
 

@@ -22,6 +22,15 @@ private:
     std::string author_;
 };
 
+class TagRule : public Rule {
+public:
+    explicit TagRule(std::string tag);
+    bool matches(const Article& article) const override;
+
+private:
+    std::string tag_;
+};
+
 class DateRule : public Rule {
 public:
     enum class Bound { From, To };

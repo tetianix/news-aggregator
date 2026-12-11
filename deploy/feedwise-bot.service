@@ -1,0 +1,17 @@
+[Unit]
+Description=Feedwise Telegram bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__APP_DIR__/python
+EnvironmentFile=/etc/feedwise.env
+Environment=PYTHONUNBUFFERED=1
+Environment=TZ=Europe/Kyiv
+ExecStart=__APP_DIR__/python/.venv/bin/python -m app.bot
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

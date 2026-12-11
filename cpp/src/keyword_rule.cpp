@@ -8,7 +8,7 @@ KeywordRule::KeywordRule(const std::string& keyword) : words_(split_words(keywor
 
 bool KeywordRule::matches(const Article& article) const {
     if (words_.empty()) {
-        return true;
+        return false;
     }
     return std::search(article.words.begin(), article.words.end(), words_.begin(), words_.end()) != article.words.end();
 }

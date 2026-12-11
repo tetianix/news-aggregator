@@ -10,6 +10,10 @@ class RuleServerError(RuntimeError):
     pass
 
 
+def clean(text: str) -> str:
+    return text.encode("utf-8", "replace").decode("utf-8")
+
+
 class CppRuleClient:
     def __init__(self, base_url: str):
         self._base_url = base_url.rstrip("/")
@@ -20,10 +24,11 @@ class CppRuleClient:
             "articles": [
                 {
                     "id": str(index),
-                    "text": f"{article.title} {article.text}".lower(),
-                    "source": article.source.lower(),
-                    "author": article.author.lower(),
+                    "text": clean(f"{article.title} {article.text}".lower()),
+                    "source": clean(article.source.lower()),
+                    "author": clean(article.author.lower()),
                     "published": article.published.date().isoformat() if article.published else "",
+                    "tags": [clean(tag.lower()) for tag in article.tags],
                 }
                 for index, article in enumerate(articles)
             ],
@@ -37,7 +42,7 @@ class CppRuleClient:
             "shingle_size": shingle_size,
             "threshold": threshold,
             "articles": [
-                {"id": str(index), "text": f"{article.title} {article.text}".lower()}
+                {"id": str(index), "text": clean(f"{article.title} {article.text}".lower())}
                 for index, article in enumerate(articles)
             ],
         }
@@ -48,9 +53,13 @@ class CppRuleClient:
         return [[articles[int(index)] for index in group] for group in groups]
 
     def _post(self, path: str, payload: dict) -> dict:
+        try:
+            body = json.dumps(payload).encode("utf-8")
+        except RecursionError:
+            raise RuleServerError("правило надто вкладене") from None
         request = urllib.request.Request(
             f"{self._base_url}{path}",
-            data=json.dumps(payload).encode("utf-8"),
+            data=body,
             headers={"Content-Type": "application/json"},
             method="POST",
         )

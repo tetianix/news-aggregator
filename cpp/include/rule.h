@@ -9,6 +9,7 @@ struct Article {
     std::string source;
     std::string author;
     std::string published;
+    std::vector<std::string> tags;
     std::vector<std::string> words;
 };
 

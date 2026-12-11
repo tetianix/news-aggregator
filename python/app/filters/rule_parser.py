@@ -6,20 +6,31 @@ TOKEN = re.compile(r'\s*(\(|\)|[^\s()":]+:"[^"]*"|"[^"]*"|[^\s()]+)')
 AND = {"AND", "І"}
 OR = {"OR", "АБО"}
 NOT = {"NOT", "НЕ"}
-FIELDS = {"keyword", "source", "author", "from", "to"}
+QUOTED = re.compile(r'"[^"]*"|[^\s":]+:"[^"]*"')
+FIELDS = {"keyword", "source", "author", "tag", "from", "to"}
 
 
 class RuleSyntaxError(ValueError):
     pass
 
 
+def is_word(token: Optional[str], words: set) -> bool:
+    return token is not None and token.upper() in words
+
+
 class RuleParser:
     def parse(self, expression: str) -> dict:
+        return RuleParser()._parse_expression(expression)
+
+    def _parse_expression(self, expression: str) -> dict:
         self._tokens = self._tokenize(expression)
         self._pos = 0
         if not self._tokens:
             raise RuleSyntaxError("Правило порожнє")
-        node = self._parse_or()
+        try:
+            node = self._parse_or()
+        except RecursionError:
+            raise RuleSyntaxError("Забагато вкладених дужок") from None
         if self._peek() is not None:
             raise RuleSyntaxError(f"Зайве «{self._peek()}» у правилі")
         return node
@@ -49,21 +60,21 @@ class RuleParser:
 
     def _parse_or(self) -> dict:
         rules = [self._parse_and()]
-        while self._peek() in OR:
+        while is_word(self._peek(), OR):
             self._next()
             rules.append(self._parse_and())
         return rules[0] if len(rules) == 1 else {"type": "or", "rules": rules}
 
     def _parse_and(self) -> dict:
         rules = [self._parse_not()]
-        while self._peek() is not None and self._peek() not in OR and self._peek() != ")":
-            if self._peek() in AND:
+        while self._peek() is not None and not is_word(self._peek(), OR) and self._peek() != ")":
+            if is_word(self._peek(), AND):
                 self._next()
             rules.append(self._parse_not())
         return rules[0] if len(rules) == 1 else {"type": "and", "rules": rules}
 
     def _parse_not(self) -> dict:
-        if self._peek() in NOT:
+        if is_word(self._peek(), NOT):
             self._next()
             return {"type": "not", "rule": self._parse_not()}
         return self._parse_primary()
@@ -75,23 +86,32 @@ class RuleParser:
             if self._next() != ")":
                 raise RuleSyntaxError("Не закрита дужка")
             return node
-        if token == ")" or token in AND | OR:
+        if token == ")" or is_word(token, AND | OR):
             raise RuleSyntaxError(f"Неочікуване «{token}» у правилі")
         return self._condition(token)
 
     @staticmethod
     def _condition(token: str) -> dict:
+        if token.count('"') % 2:
+            raise RuleSyntaxError(f"Не закриті лапки в «{token}»")
+        if '"' in token and not QUOTED.fullmatch(token):
+            raise RuleSyntaxError(f"Лапки мають охоплювати все слово: «{token}»")
         field, value = "keyword", token
         if ":" in token and not token.startswith('"'):
             prefix, rest = token.split(":", 1)
             if prefix.lower() in FIELDS:
                 field, value = prefix.lower(), rest
+            elif prefix.isalpha() and rest:
+                raise RuleSyntaxError(f"Невідоме поле «{prefix}:». Є source:, author:, tag:, from:, to:, "
+                                      f"а слово з двокрапкою візьми в лапки")
         value = value.strip('"').strip()
         if not value:
             raise RuleSyntaxError(f"Порожня умова «{token}»")
         if field in ("from", "to"):
             try:
-                datetime.strptime(value, "%Y-%m-%d")
+                if not value.isascii():
+                    raise ValueError
+                value = datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d")
             except ValueError:
                 raise RuleSyntaxError(f"Дата має бути у форматі РРРР-ММ-ДД: «{value}»") from None
         return {"type": field, "value": value.lower()}
