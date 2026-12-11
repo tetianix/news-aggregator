@@ -7,11 +7,34 @@ from app.digest.digest import Digest
 from app.models.article import Article
 
 SNIPPET = 180
+READING = 8000
+FULL_TEXT = 700
+CUT_MARKS = ("[…]", "[...]", "[&hellip;]", "…", "...")
 
 
 def short(text: str, limit: int = SNIPPET) -> str:
     text = " ".join(text.split())
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
+
+
+def reading(article: Article) -> str:
+    text = (article.content or article.text).strip()
+    if len(text) <= READING:
+        return text
+    return text[:READING].rsplit("\n\n", 1)[0] + "\n\n…"
+
+
+def is_partial(text: str) -> bool:
+    return len(text) < FULL_TEXT or text.endswith(CUT_MARKS)
+
+
+def with_ellipsis(text: str) -> str:
+    for mark in CUT_MARKS:
+        if text.endswith(mark):
+            text = text[:-len(mark)]
+            break
+    text = text.rstrip(" ,;:—-.")
+    return text + "…" if text else ""
 
 
 def safe_link(url: str) -> str:
@@ -29,7 +52,14 @@ def article_payload(article: Article, number: int) -> Dict:
         "tags": article.tags[:3],
         "also_in": article.also_in,
         "snippet": short(article.text),
+        **reading_payload(article),
     }
+
+
+def reading_payload(article: Article) -> Dict:
+    text = reading(article)
+    partial = is_partial(text)
+    return {"content": with_ellipsis(text) if partial else text, "partial": partial}
 
 
 def digest_payload(digest: Digest) -> Dict:

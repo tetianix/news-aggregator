@@ -28,6 +28,7 @@ class JsonFeedSource(HttpFeedSource):
                 text=text,
                 image=str(item.get("image") or item.get("banner_image") or self._first_image(content_html)),
                 tags=self._unique_tags([str(tag) for tag in tags]),
+                content=self._readable(content_html) or self._readable(text.replace("\n\n", "<br>")),
             ))
         return articles
 

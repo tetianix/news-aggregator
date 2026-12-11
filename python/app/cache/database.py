@@ -56,6 +56,10 @@ CREATE TABLE IF NOT EXISTS runs (
 
 KEEP_DAYS = 30
 
+ARTICLE_MIGRATIONS = {
+    "content": "TEXT NOT NULL DEFAULT ''",
+}
+
 MIGRATIONS = {
     "send_time": "TEXT NOT NULL DEFAULT ''",
     "group_by": "TEXT NOT NULL DEFAULT 'source'",
@@ -89,10 +93,11 @@ class Database:
         self._lock = threading.Lock()
         with self.transaction() as connection:
             connection.executescript(SCHEMA)
-            columns = {row["name"] for row in connection.execute("PRAGMA table_info(users)")}
-            for name, definition in MIGRATIONS.items():
-                if name not in columns:
-                    connection.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")
+            for table, migrations in (("users", MIGRATIONS), ("articles", ARTICLE_MIGRATIONS)):
+                columns = {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
+                for name, definition in migrations.items():
+                    if name not in columns:
+                        connection.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
@@ -116,16 +121,17 @@ class ArticleRepository:
         fetched_at = to_text(now())
         rows = [
             (a.source, a.id, a.title, a.link, a.author, to_text(a.published), a.text,
-             a.image, json.dumps(a.tags, ensure_ascii=False), a.comments, fetched_at)
+             a.image, json.dumps(a.tags, ensure_ascii=False), a.comments, fetched_at, a.content)
             for a in articles
         ]
         with self._database.transaction() as connection:
             connection.executemany(
-                """INSERT INTO articles VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """INSERT INTO articles (source, id, title, link, author, published, text, image, tags, comments,
+                   fetched_at, content) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(source, id) DO UPDATE SET title = excluded.title, link = excluded.link,
                    author = excluded.author, published = excluded.published, text = excluded.text,
                    image = excluded.image, tags = excluded.tags, comments = excluded.comments,
-                   fetched_at = excluded.fetched_at""",
+                   fetched_at = excluded.fetched_at, content = excluded.content""",
                 rows,
             )
 
@@ -160,6 +166,7 @@ class ArticleRepository:
                 id=row["id"], title=row["title"], link=row["link"], author=row["author"],
                 published=from_text(row["published"]), source=row["source"], text=row["text"],
                 image=row["image"], tags=json.loads(row["tags"]), comments=row["comments"],
+                content=row["content"],
             )
             for row in rows
         ]
