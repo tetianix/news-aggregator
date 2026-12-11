@@ -6,7 +6,7 @@ import unittest
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Set, Tuple, Union
 
 from confkit import ArgsSource, ConfigBuilder, ConfigError, ConfigWatcher, EnvSource, Section, bind
 
@@ -126,6 +126,74 @@ class BindingTest(unittest.TestCase):
             with self.assertRaises(ConfigError) as caught:
                 bind(Settings, data)
             self.assertIn(message, str(caught.exception))
+
+    def test_simple_types(self):
+        cases = [
+            (Any, {"x": 1}, {"x": 1}),
+            (bool, True, True),
+            (bool, 0, False),
+            (bool, " Yes ", True),
+            (int, 7.0, 7),
+            (int, " 12 ", 12),
+            (float, 3, 3.0),
+            (str, None, ""),
+            (str, 5, "5"),
+            (Path, "logs/app.log", Path("logs/app.log")),
+            (Level, Level.HIGH, Level.HIGH),
+            (Level, "low", Level.LOW),
+            (Literal[1, 2], "2", 2),
+            (Tuple[int, ...], ["1", "2"], (1, 2)),
+            (Set[str], ["a", "a"], {"a"}),
+            (Union[int, str], "x", "x"),
+            (Union[int, str], "5", 5),
+            (Optional[int], None, None),
+            (Server, Server(port=1), Server(port=1)),
+            (complex, "1+2j", 1 + 2j),
+        ]
+        for kind, value, expected in cases:
+            with self.subTest(kind=kind, value=value):
+                self.assertEqual(bind(kind, value), expected)
+
+    def test_wrong_values_are_explained(self):
+        cases = [
+            (bool, "може", "true або false"),
+            (bool, 2.5, "true або false"),
+            (int, True, "цілим числом"),
+            (int, 2.5, "цілим числом"),
+            (int, None, "цілим числом"),
+            (float, False, "числом"),
+            (float, "пів", "числом"),
+            (str, {"a": 1}, "рядком"),
+            (Level, "middle", "low, high"),
+            (List[int], "1,2", "списком"),
+            (Dict[str, int], [1], "набором полів"),
+            (Server, "localhost", "набором полів"),
+            (Union[int, float], "x", "значення не підходить"),
+            (complex, "не число", "не вдалося перетворити"),
+        ]
+        for kind, value, message in cases:
+            with self.subTest(kind=kind, value=value):
+                with self.assertRaises(ConfigError) as caught:
+                    bind(kind, value)
+                self.assertIn(message, str(caught.exception))
+
+    def test_nested_errors_point_to_the_item(self):
+        with self.assertRaises(ConfigError) as caught:
+            bind(Dict[str, List[int]], {"ports": [80, "x"]}, "server")
+        self.assertEqual(caught.exception.path, "server.ports[1]")
+
+    def test_config_error_from_constructor_is_kept(self):
+        @dataclass
+        class Strict:
+            name: str = ""
+
+            def __post_init__(self):
+                if self.name == "admin":
+                    raise ConfigError("це ім'я зайняте", "name")
+
+        with self.assertRaises(ConfigError) as caught:
+            bind(Strict, {"name": "admin"})
+        self.assertEqual((caught.exception.path, caught.exception.message), ("name", "це ім'я зайняте"))
 
     def test_error_names_the_source(self):
         builder = ConfigBuilder(Settings).defaults().env("APP", environ={"APP__SERVER__PORT": "x"})

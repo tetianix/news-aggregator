@@ -191,11 +191,7 @@ class NewsApp(App):
 
     def _show_chips(self) -> None:
         line = Text()
-        try:
-            chips = rule_chips(self._rule)
-        except RuleSyntaxError:
-            chips = []
-        for chip in chips:
+        for chip in rule_chips(self._rule):
             line.append(("− " if chip.excluded else "+ "), style=f"bold {SKIPPED if chip.excluded else WANTED}")
             if chip.label:
                 line.append(chip.label + " ", style=MUTED)

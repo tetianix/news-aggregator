@@ -239,13 +239,16 @@ classDiagram
         +to_text() str
         +to_html() str
     }
-    class PlainStyle {
+    class DigestStyle {
+        <<abstract>>
         +bold(text)
         +link(title, url)
     }
+    class PlainStyle
     class HtmlStyle
-    PlainStyle <|-- HtmlStyle
-    Digest ..> PlainStyle
+    DigestStyle <|-- PlainStyle
+    DigestStyle <|-- HtmlStyle
+    Digest ..> DigestStyle
     class DigestPublisher {
         +subscribe(channel)
         +publish(digest)
@@ -271,6 +274,9 @@ classDiagram
         +rule
         +sources
         +period
+        +change_rule(rule)
+        +toggle_source(name, names)
+        +choose_period(period)
     }
     class SubscriberRepository
     class StatsRepository {
@@ -301,7 +307,7 @@ classDiagram
 | Adapter | структурний | `FeedSource`, `RssSource`, `AtomSource`, `JsonFeedSource` | кожен формат стрічки записує новини по-своєму, а решта програми працює тільки з `Article` |
 | Observer | поведінковий | `DigestPublisher`, `DeliveryChannel` | дайджест не знає, куди його шлють; канали підписуються і отримують його самі |
 | Composite | структурний | `Rule`, `CompositeRule`, `AndRule`, `OrRule`, `NotRule` (C++) | правила складаються з інших правил, і з усім деревом працюємо як з одним правилом |
-| Strategy | поведінковий | `PlainStyle`, `HtmlStyle` | один і той самий дайджест виводиться в консоль простим текстом, а в Telegram з HTML-розміткою; стиль передається в `render`, і `Digest` не знає, куди його виводять |
+| Strategy | поведінковий | `DigestStyle`, `PlainStyle`, `HtmlStyle` | один і той самий дайджест виводиться в консоль простим текстом, а в Telegram з HTML-розміткою; стиль передається в `render`, і `Digest` не знає, куди його виводять |
 | Decorator | структурний | `CachedSource` | кеш і офлайн-режим додаються поверх будь-якого джерела без його зміни |
 | Factory Method | породжувальний | `SourceFactory` | джерело потрібного типу створюється з конфігу, і код, який завантажує новини, не знає про конкретні класи |
 

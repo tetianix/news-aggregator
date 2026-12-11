@@ -52,7 +52,11 @@ class MiniAppServer:
     async def start(self, host: str, port: int) -> web.AppRunner:
         runner = web.AppRunner(self.application())
         await runner.setup()
-        await web.TCPSite(runner, host, port).start()
+        try:
+            await web.TCPSite(runner, host, port).start()
+        except OSError:
+            await runner.cleanup()
+            raise
         return runner
 
     @web.middleware
@@ -119,7 +123,7 @@ class MiniAppServer:
         if not rule.isprintable():
             raise RequestError(400, "Правило має бути в один рядок")
         self._parser.parse(rule)
-        subscriber.rule = rule.strip()
+        subscriber.change_rule(rule)
         self._subscribers.save(subscriber)
         return self._json({"rule": subscriber.rule})
 

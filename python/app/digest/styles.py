@@ -1,11 +1,34 @@
 import html
-
+from abc import ABC, abstractmethod
 
 
 def is_web(url: str) -> bool:
     return url.startswith(("https://", "http://"))
 
-class PlainStyle:
+
+class DigestStyle(ABC):
+    @abstractmethod
+    def escape(self, text: str) -> str:
+        pass
+
+    @abstractmethod
+    def bold(self, text: str) -> str:
+        pass
+
+    @abstractmethod
+    def code(self, text: str) -> str:
+        pass
+
+    @abstractmethod
+    def link(self, title: str, url: str) -> str:
+        pass
+
+    @abstractmethod
+    def comments(self, url: str) -> str:
+        pass
+
+
+class PlainStyle(DigestStyle):
     def escape(self, text: str) -> str:
         return text
 
@@ -22,7 +45,7 @@ class PlainStyle:
         return ""
 
 
-class HtmlStyle(PlainStyle):
+class HtmlStyle(DigestStyle):
     def escape(self, text: str) -> str:
         return html.escape(text, quote=False)
 
