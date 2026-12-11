@@ -46,10 +46,18 @@ python3 -m venv .venv
 
 CONFIG="$APP_DIR/config/config.yaml"
 EXAMPLE="$APP_DIR/config/config.example.yaml"
+config_untouched() {
+    local commit
+    for commit in $(git -C "$APP_DIR" log --format=%H -- config/config.example.yaml); do
+        if git -C "$APP_DIR" show "$commit:config/config.example.yaml" 2>/dev/null | cmp -s - "$CONFIG"; then
+            return 0
+        fi
+    done
+    return 1
+}
 if [ ! -f "$CONFIG" ]; then
     cp "$EXAMPLE" "$CONFIG"
-elif ! cmp -s "$EXAMPLE" "$CONFIG" && git -C "$APP_DIR" rev-parse -q --verify ORIG_HEAD >/dev/null \
-        && git -C "$APP_DIR" show ORIG_HEAD:config/config.example.yaml 2>/dev/null | cmp -s - "$CONFIG"; then
+elif ! cmp -s "$EXAMPLE" "$CONFIG" && config_untouched; then
     cp "$EXAMPLE" "$CONFIG"
     echo "config.yaml не змінювали вручну, тому його оновлено з config.example.yaml"
 fi
