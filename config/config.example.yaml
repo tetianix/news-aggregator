@@ -77,9 +77,6 @@ sources:
   - name: Smithsonian
     type: rss
     url: https://www.smithsonianmag.com/rss/latest_articles/
-  - name: ESPN
-    type: rss
-    url: https://www.espn.com/espn/rss/news
   - name: Guardian Culture
     type: rss
     url: https://www.theguardian.com/culture/rss

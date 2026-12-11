@@ -41,6 +41,8 @@ class HttpFeedSource(FeedSource):
 
     def fetch(self) -> List[Article]:
         data = self._download().lstrip()
+        if not data:
+            raise SourceError("сайт повернув порожню відповідь, можливо, він блокує запити з серверів")
         try:
             articles = self._parse(data)
         except (ET.ParseError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as error:
