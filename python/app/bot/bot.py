@@ -179,6 +179,12 @@ class FeedwiseBot:
         except (RuleServerError, RuleSyntaxError) as error:
             await self.bot.send_message(subscriber.chat_id, f"Не вдалося зібрати дайджест: {texts.escape(str(error))}", parse_mode="HTML")
             return False
+        if not digest.articles:
+            if not scheduled:
+                await self.bot.send_message(subscriber.chat_id, texts.empty_digest(subscriber), parse_mode="HTML")
+            else:
+                self._subscribers.mark_sent(subscriber.chat_id, now())
+            return True
         await self._sender.send(subscriber.chat_id, digest)
         self._service.stats.record_delivery(subscriber.chat_id, record)
         if scheduled:

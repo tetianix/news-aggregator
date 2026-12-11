@@ -175,6 +175,31 @@ class BotFlowTest(unittest.IsolatedAsyncioTestCase):
         session = await self.send(message_update("/digest"))
         self.assertIn("Підписку зупинено", session.texts()[0])
 
+    async def test_empty_digest_explains_what_to_do(self):
+        await self.send(message_update("/start"))
+        await self.send(message_update("/rule rebecca yarros"))
+        session = await self.send(message_update("/digest"))
+        self.assertEqual(session.sent("SendPhoto"), [])
+        answer = session.texts()[-1]
+        for part in ("За день за твоїм правилом нічого не знайшлося", "+\u00a0rebecca", "/period", "OR", "/rule"):
+            self.assertIn(part, answer)
+        self.assert_valid_html()
+
+        await self.send(message_update("/rule python OR rebecca"))
+        await self.send(callback_update("period:week"))
+        await self.send(message_update("/rule rebecca OR yarros"))
+        answer = (await self.send(message_update("/digest"))).texts()[-1]
+        self.assertIn("За тиждень", answer)
+        self.assertNotIn("/period", answer)
+        self.assertNotIn("лапки", answer)
+
+    async def test_empty_scheduled_digest_is_skipped(self):
+        self.subscribers.save(Subscriber(chat_id=7, rule="rebecca"))
+        self.session.requests.clear()
+        await self.feedwise._deliver_due()
+        self.assertEqual(self.session.requests, [])
+        self.assertIsNotNone(self.subscribers.get(7).last_sent_at)
+
     async def test_scheduled_delivery_sends_once(self):
         self.subscribers.save(Subscriber(chat_id=7, rule="rust"))
         self.session.requests.clear()
