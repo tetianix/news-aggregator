@@ -102,6 +102,11 @@ class Database:
     def close(self) -> None:
         self._connection.close()
 
+    def __del__(self) -> None:
+        connection = getattr(self, "_connection", None)
+        if connection is not None:
+            connection.close()
+
 
 class ArticleRepository:
     def __init__(self, database: Database):

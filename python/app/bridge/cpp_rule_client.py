@@ -67,9 +67,11 @@ class CppRuleClient:
             with urllib.request.urlopen(request, timeout=30) as response:
                 return json.loads(response.read())
         except urllib.error.HTTPError as error:
+            with error:
+                message = self._error_message(error)
             if error.code == 404:
                 raise RuleServerError(f"C++-сервер не знає {path}: перезбери і перезапусти rule_server") from None
-            raise RuleServerError(f"C++-сервер відхилив запит: {self._error_message(error)}") from None
+            raise RuleServerError(f"C++-сервер відхилив запит: {message}") from None
         except (urllib.error.URLError, OSError):
             raise RuleServerError(
                 f"C++-сервер не відповідає на {self._base_url}. Запусти cpp/build/rule_server"

@@ -90,6 +90,7 @@ class HttpFeedSource(FeedSource):
         except http.client.HTTPException:
             raise SourceError("сайт обірвав відповідь") from None
         except urllib.error.HTTPError as error:
+            error.close()
             raise SourceError(f"сайт відповів помилкою {error.code}") from None
         except urllib.error.URLError as error:
             if "timed out" in str(error.reason):
