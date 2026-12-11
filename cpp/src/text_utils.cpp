@@ -6,13 +6,31 @@ bool is_apostrophe(char32_t code) {
     return code == U'\'' || code == U'’' || code == U'ʼ';
 }
 
+bool is_invisible(char32_t code) {
+    return code == 0x00AD || code == 0x200C || code == 0x200D;
+}
+
 bool is_word_char(char32_t code) {
+    if (is_invisible(code)) {
+        return true;
+    }
     if (code < 0x80) {
         return (code >= U'a' && code <= U'z') || (code >= U'A' && code <= U'Z') ||
-               (code >= U'0' && code <= U'9') || code == U'+' || code == U'#' || code == U'_';
+               (code >= U'0' && code <= U'9') || code == U'+' || code == U'#' || code == U'_' || code == U'\'';
     }
-    return (code >= 0x00C0 && code <= 0x024F && code != 0x00D7 && code != 0x00F7) ||
-           (code >= 0x0400 && code <= 0x052F) || is_apostrophe(code);
+    if (is_apostrophe(code)) {
+        return true;
+    }
+    bool separator = code < 0x00C0 || code == 0x00D7 || code == 0x00F7 ||
+                     (code >= 0x0600 && code <= 0x061F) || (code >= 0x066A && code <= 0x066D) || code == 0x06D4 ||
+                     code == 0x0964 || code == 0x0965 ||
+                     (code >= 0x2000 && code <= 0x2BFF) || (code >= 0x2E00 && code <= 0x2E7F) ||
+                     (code >= 0x3000 && code <= 0x303F) || (code >= 0xFE00 && code <= 0xFE0F) ||
+                     (code >= 0xFE30 && code <= 0xFE6F) || code == 0xFEFF ||
+                     (code >= 0xFF00 && code <= 0xFF0F) || (code >= 0xFF1A && code <= 0xFF20) ||
+                     (code >= 0xFF3B && code <= 0xFF40) || (code >= 0xFF5B && code <= 0xFF65) ||
+                     (code >= 0xFFF0 && code <= 0xFFFF) || (code >= 0x1F000 && code <= 0x1FAFF);
+    return !separator;
 }
 
 char32_t decode(const std::string& text, size_t& pos) {
@@ -48,8 +66,20 @@ void push_word(std::vector<std::string>& words, const std::string& text, size_t 
         }
         end = last;
     }
-    if (start < end) {
-        words.push_back(text.substr(start, end - start));
+    std::string word;
+    while (start < end) {
+        size_t from = start;
+        char32_t code = decode(text, start);
+        if (is_apostrophe(code)) {
+            word += '\'';
+        } else if (is_invisible(code)) {
+            continue;
+        } else {
+            word.append(text, from, start - from);
+        }
+    }
+    if (!word.empty()) {
+        words.push_back(word);
     }
 }
 

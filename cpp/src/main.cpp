@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#define CPPHTTPLIB_LISTEN_BACKLOG 128
 #include <httplib.h>
 #include <nlohmann/json.hpp>
 
@@ -17,6 +18,9 @@ using json = nlohmann::json;
 namespace {
 
 std::vector<Article> read_articles(const json& body) {
+    if (!body.at("articles").is_array()) {
+        throw std::invalid_argument("articles must be an array");
+    }
     std::vector<Article> articles;
     for (const auto& item : body.at("articles")) {
         Article article;
@@ -25,6 +29,9 @@ std::vector<Article> read_articles(const json& body) {
         article.source = item.value("source", "");
         article.author = item.value("author", "");
         article.published = item.value("published", "");
+        if (item.contains("tags")) {
+            article.tags = item.at("tags").get<std::vector<std::string>>();
+        }
         articles.push_back(std::move(article));
     }
     return articles;
@@ -42,9 +49,25 @@ void send_error(httplib::Response& res, const std::exception& error) {
 }
 
 int main(int argc, char* argv[]) {
-    int port = argc > 1 ? std::stoi(argv[1]) : 8080;
+    int port = 8080;
+    if (argc > 1) {
+        std::string text = argv[1];
+        size_t used = 0;
+        try {
+            port = std::stoi(text, &used);
+        } catch (const std::exception&) {
+            used = 0;
+        }
+        if (used != text.size() || port < 1 || port > 65535) {
+            std::cerr << "Port must be a number from 1 to 65535" << std::endl;
+            return 1;
+        }
+    }
 
     httplib::Server server;
+    server.set_read_timeout(5);
+    server.set_payload_max_length(20 * 1024 * 1024);
+    server.new_task_queue = [] { return new httplib::ThreadPool(16, 64); };
     RuleEngine engine;
     RuleFactory factory;
 
@@ -74,10 +97,11 @@ int main(int argc, char* argv[]) {
     server.Post("/dedup", [](const httplib::Request& req, httplib::Response& res) {
         try {
             json body = json::parse(req.body);
-            int shingle_size = body.value("shingle_size", 2);
-            if (shingle_size < 1) {
-                throw std::invalid_argument("shingle_size must be positive");
+            json size = body.value("shingle_size", json(2));
+            if (!size.is_number_integer() || size.get<long long>() < 1 || size.get<long long>() > 20) {
+                throw std::invalid_argument("shingle_size must be an integer from 1 to 20");
             }
+            long long shingle_size = size.get<long long>();
             Deduplicator deduplicator(static_cast<size_t>(shingle_size), body.value("threshold", 0.5));
             std::vector<Article> articles = read_articles(body);
 
@@ -89,7 +113,11 @@ int main(int argc, char* argv[]) {
         }
     });
 
+    if (!server.bind_to_port("127.0.0.1", port)) {
+        std::cerr << "Cannot listen on port " << port << std::endl;
+        return 1;
+    }
     std::cout << "Rule server: http://127.0.0.1:" << port << std::endl;
-    server.listen("127.0.0.1", port);
+    server.listen_after_bind();
     return 0;
 }

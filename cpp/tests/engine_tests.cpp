@@ -1,6 +1,10 @@
+#include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <map>
+#include <random>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -38,7 +42,7 @@ bool matches(const nlohmann::json& rule_json, const std::string& text) {
 
 void test_split_words() {
     auto words = split_words("«ші» змінює python-розробку, c++ і пʼятниця!");
-    std::vector<std::string> expected = {"ші", "змінює", "python", "розробку", "c++", "і", "пʼятниця"};
+    std::vector<std::string> expected = {"ші", "змінює", "python", "розробку", "c++", "і", "п'ятниця"};
     check(words == expected, "split_words: українські слова, лапки, дефіс, апостроф");
 }
 
@@ -73,6 +77,9 @@ void test_field_rules() {
     article.published = "2026-11-26";
     check(factory.create({{"type", "source"}, {"value", "dou"}})->matches(article), "source: збігається");
     check(factory.create({{"type", "author"}, {"value", "олена"}})->matches(article), "author: частина імені");
+    article.tags = {"python", "django"};
+    check(factory.create({{"type", "tag"}, {"value", "django"}})->matches(article), "tag: тег є у новини");
+    check(!factory.create({{"type", "tag"}, {"value", "rust"}})->matches(article), "tag: тегу немає");
     check(factory.create({{"type", "from"}, {"value", "2026-11-20"}})->matches(article), "from: дата після межі");
     check(!factory.create({{"type", "to"}, {"value", "2026-11-20"}})->matches(article), "to: дата після межі не підходить");
 }
@@ -104,6 +111,96 @@ void test_deduplicator() {
     check(groups == expected, "Deduplicator: схожі новини в одній групі, решта окремо");
 }
 
+void test_unicode_words() {
+    auto words = split_words("νέα έκδοση, don’t і пʼять 😀 日本");
+    std::vector<std::string> expected = {"νέα", "έκδοση", "don't", "і", "п'ять", "日本"};
+    check(words == expected, "split_words: грецька, ієрогліфи, емодзі як розділювач, різні апострофи");
+    check(matches({{"type", "keyword"}, {"value", "don't"}}, "don’t panic"), "keyword: прямий і кривий апостроф однакові");
+    auto split = split_words("مرحبا، العالم؟ दुनिया। co‑op co­operate می‌خواهم");
+    check(split.size() == 7 && split[0] == "مرحبا" && split[1] == "العالم" && split[2] == "दुनिया" &&
+              split[5] == "cooperate" && split[6] == "میخواهم",
+          "split_words: арабські й деванагарі розділові знаки, м'який перенос, ZWNJ");
+}
+
+void test_bad_dates() {
+    bool rejected = false;
+    try {
+        RuleFactory().create({{"type", "from"}, {"value", "2026-1-5"}});
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    check(rejected, "from: дата не у форматі РРРР-ММ-ДД відхиляється");
+}
+
+void test_deduplicator_matches_pairwise() {
+    std::mt19937 generator(7);
+    std::vector<std::string> bases;
+    for (int i = 0; i < 60; ++i) {
+        std::string text;
+        for (int j = 0; j < 12; ++j) {
+            text += "w" + std::to_string(generator() % 40) + " ";
+        }
+        bases.push_back(text);
+    }
+    std::vector<Article> articles;
+    for (int i = 0; i < 200; ++i) {
+        articles.push_back(make_article(std::to_string(i), bases[generator() % bases.size()]));
+    }
+    Shingler shingler(2);
+    std::vector<int> parent(articles.size());
+    for (size_t i = 0; i < parent.size(); ++i) {
+        parent[i] = static_cast<int>(i);
+    }
+    auto root = [&parent](int item) {
+        while (parent[item] != item) {
+            item = parent[item];
+        }
+        return item;
+    };
+    for (size_t i = 0; i < articles.size(); ++i) {
+        for (size_t j = i + 1; j < articles.size(); ++j) {
+            if (jaccard(shingler.shingles(articles[i].words), shingler.shingles(articles[j].words)) >= 0.5) {
+                int a = root(static_cast<int>(i));
+                int b = root(static_cast<int>(j));
+                parent[std::max(a, b)] = std::min(a, b);
+            }
+        }
+    }
+    std::map<int, std::vector<std::string>> expected;
+    for (size_t i = 0; i < articles.size(); ++i) {
+        expected[root(static_cast<int>(i))].push_back(articles[i].id);
+    }
+    std::vector<std::vector<std::string>> reference;
+    for (const auto& item : expected) {
+        reference.push_back(item.second);
+    }
+    auto groups = Deduplicator(2, 0.5).group(articles);
+    std::sort(groups.begin(), groups.end());
+    std::sort(reference.begin(), reference.end());
+    check(groups == reference, "Deduplicator: індекс шинглів дає ті самі групи, що й перебір усіх пар");
+}
+
+void test_threshold_is_inclusive() {
+    std::vector<Article> articles = {make_article("1", "a b"), make_article("2", "a b c d")};
+    check(Deduplicator(1, 0.5).group(articles).size() == 1, "Deduplicator: схожість рівно на порозі об'єднує");
+    check(Deduplicator(1, 0.51).group(articles).size() == 2, "Deduplicator: схожість нижче порогу не об'єднує");
+}
+
+void test_hostile_rules() {
+    nlohmann::json deep = {{"type", "keyword"}, {"value", "a"}};
+    for (int i = 0; i < 1000; ++i) {
+        deep = {{"type", "not"}, {"rule", deep}};
+    }
+    bool rejected = false;
+    try {
+        RuleFactory().create(deep);
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    check(rejected, "RuleFactory: надто вкладене правило відхиляється");
+    check(!matches({{"type", "keyword"}, {"value", "!!!"}}, "будь-який текст"), "keyword: без літер нічого не знаходить");
+}
+
 }
 
 int main() {
@@ -114,6 +211,11 @@ int main() {
     test_rule_engine();
     test_jaccard();
     test_deduplicator();
+    test_threshold_is_inclusive();
+    test_hostile_rules();
+    test_unicode_words();
+    test_bad_dates();
+    test_deduplicator_matches_pairwise();
     std::cout << (failures == 0 ? "Усі тести пройшли" : "Є помилки: " + std::to_string(failures)) << std::endl;
     return failures == 0 ? 0 : 1;
 }

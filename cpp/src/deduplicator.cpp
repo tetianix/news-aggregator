@@ -1,8 +1,8 @@
 #include "deduplicator.h"
 
 #include <algorithm>
-#include <iterator>
 #include <numeric>
+#include <unordered_map>
 #include <stdexcept>
 
 #include "text_utils.h"
@@ -34,10 +34,22 @@ double jaccard(const std::set<std::string>& first, const std::set<std::string>& 
     if (first.empty() && second.empty()) {
         return 0.0;
     }
-    std::vector<std::string> common;
-    std::set_intersection(first.begin(), first.end(), second.begin(), second.end(), std::back_inserter(common));
-    double united = static_cast<double>(first.size() + second.size() - common.size());
-    return static_cast<double>(common.size()) / united;
+    size_t common = 0;
+    auto a = first.begin();
+    auto b = second.begin();
+    while (a != first.end() && b != second.end()) {
+        int order = a->compare(*b);
+        if (order == 0) {
+            ++common;
+            ++a;
+            ++b;
+        } else if (order < 0) {
+            ++a;
+        } else {
+            ++b;
+        }
+    }
+    return static_cast<double>(common) / static_cast<double>(first.size() + second.size() - common);
 }
 
 namespace {
@@ -86,11 +98,27 @@ std::vector<std::vector<std::string>> Deduplicator::group(std::vector<Article>& 
         sets.push_back(shingler_.shingles(article.words));
     }
 
+    std::unordered_map<std::string, std::vector<size_t>> owners;
+    for (size_t i = 0; i < sets.size(); ++i) {
+        for (const auto& shingle : sets[i]) {
+            owners[shingle].push_back(i);
+        }
+    }
+
     DisjointSets groups(articles.size());
-    for (size_t i = 0; i < articles.size(); ++i) {
-        for (size_t j = i + 1; j < articles.size(); ++j) {
-            if (jaccard(sets[i], sets[j]) >= threshold_) {
-                groups.unite(i, j);
+    for (size_t i = 0; i < sets.size(); ++i) {
+        std::unordered_map<size_t, size_t> common;
+        for (const auto& shingle : sets[i]) {
+            for (size_t other : owners[shingle]) {
+                if (other > i) {
+                    ++common[other];
+                }
+            }
+        }
+        for (const auto& [other, shared] : common) {
+            double united = static_cast<double>(sets[i].size() + sets[other].size() - shared);
+            if (static_cast<double>(shared) / united >= threshold_) {
+                groups.unite(i, other);
             }
         }
     }
