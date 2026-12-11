@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from app.bridge.cpp_rule_client import MAX_TEXT, CppRuleClient
+from app.bridge.cpp_rule_client import BATCH, MAX_FULL_TEXT, MAX_TEXT, CppRuleClient
 from app.bridge.rule_server import BUILD_DIR, RuleServer
 from app.models.article import Article
 
@@ -46,14 +46,14 @@ class RequestSizeTest(unittest.TestCase):
 
         def post(path, payload):
             sizes.append(len(json.dumps(payload, ensure_ascii=False).encode("utf-8")))
-            return {"matched": [str(i) for i in range(len(payload["articles"])) if i % 1000 == 0]}
+            return {"matched": ["0"]}
 
         client = CppRuleClient("http://127.0.0.1:1")
         with mock.patch.object(client, "_post", side_effect=post):
             matched = client.filter(articles, {"type": "keyword", "value": "python"})
-        self.assertEqual(len(sizes), 3)
+        self.assertEqual(len(sizes), -(-5001 // BATCH))
         self.assertTrue(all(size < 20 * 1024 * 1024 for size in sizes), sizes)
-        self.assertEqual([article.id for article in matched], ["0", "1000", "2000", "3000", "4000", "5000"])
+        self.assertEqual([article.id for article in matched], [str(start) for start in range(0, 5001, BATCH)])
 
     def test_empty_list_still_checks_rule(self):
         client = CppRuleClient("http://127.0.0.1:1")
@@ -69,6 +69,14 @@ class RequestSizeTest(unittest.TestCase):
             client.deduplicate([article], 2, 0.5)
         sent = post.call_args.args[1]["articles"][0]["text"]
         self.assertEqual(len(sent), len("заголовок ") + MAX_TEXT)
+
+        article.text = "Короткий опис."
+        article.content = "Перший абзац.\n\nУ рейтингу першою стала Rebecca Yarros. " + "ще " * MAX_FULL_TEXT
+        with mock.patch.object(client, "_post", return_value={"matched": []}) as post:
+            client.filter([article], {"type": "keyword", "value": "yarros"})
+        sent = post.call_args.args[1]["articles"][0]["text"]
+        self.assertIn("rebecca yarros", sent)
+        self.assertEqual(len(sent), len("заголовок ") + MAX_FULL_TEXT)
 
 if __name__ == "__main__":
     unittest.main()

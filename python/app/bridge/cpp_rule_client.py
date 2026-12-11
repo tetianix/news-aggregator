@@ -11,7 +11,8 @@ class RuleServerError(RuntimeError):
 
 
 MAX_TEXT = 3000
-BATCH = 2000
+MAX_FULL_TEXT = 10000
+BATCH = 300
 
 
 def clean(text: str) -> str:
@@ -20,6 +21,11 @@ def clean(text: str) -> str:
 
 def searchable(article: Article) -> str:
     return clean(f"{article.title} {article.text[:MAX_TEXT]}".lower())
+
+
+def full_text(article: Article) -> str:
+    body = article.content or article.text
+    return clean(f"{article.title} {body[:MAX_FULL_TEXT]}".lower())
 
 
 class CppRuleClient:
@@ -35,7 +41,7 @@ class CppRuleClient:
                 "articles": [
                     {
                         "id": str(index),
-                        "text": searchable(article),
+                        "text": full_text(article),
                         "source": clean(article.source.lower()),
                         "author": clean(article.author.lower()),
                         "published": article.published.date().isoformat() if article.published else "",
