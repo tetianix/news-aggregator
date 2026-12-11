@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from typing import Dict, List
 
@@ -10,6 +11,13 @@ SNIPPET = 180
 READING = 8000
 FULL_TEXT = 700
 CUT_MARKS = ("[…]", "[...]", "[&hellip;]", "…", "...")
+FOOTER = re.compile(
+    r"(read (the )?(full|whole) (article|story|post)|read more|continue reading|keep reading"
+    r"|(\d+ )?comments?|view comments|discuss( this)?( on \S+( \S+)?)?|source|via \S+( \S+)?"
+    r"|the post .+ appeared first on .+|this (article|post) (was )?(originally )?(appeared|published) .+"
+    r"|читати (далі|повністю|більше|на сайті)|коментарі)[\s.:…»>→-]*",
+    re.IGNORECASE,
+)
 
 
 def short(text: str, limit: int = SNIPPET) -> str:
@@ -17,8 +25,15 @@ def short(text: str, limit: int = SNIPPET) -> str:
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
 
 
+def without_footer(text: str) -> str:
+    paragraphs = text.split("\n\n")
+    while len(paragraphs) > 1 and len(paragraphs[-1]) <= 160 and FOOTER.fullmatch(paragraphs[-1].strip()):
+        paragraphs.pop()
+    return "\n\n".join(paragraphs)
+
+
 def reading(article: Article) -> str:
-    text = (article.content or article.text).strip()
+    text = without_footer((article.content or article.text).strip())
     if len(text) <= READING:
         return text
     return text[:READING].rsplit("\n\n", 1)[0] + "\n\n…"

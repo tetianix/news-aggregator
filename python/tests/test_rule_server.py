@@ -1,7 +1,12 @@
+import json
 import socket
 import unittest
+from datetime import datetime, timezone
+from unittest import mock
 
+from app.bridge.cpp_rule_client import MAX_TEXT, CppRuleClient
 from app.bridge.rule_server import BUILD_DIR, RuleServer
+from app.models.article import Article
 
 
 def free_port() -> int:
@@ -29,6 +34,41 @@ class RuleServerTest(unittest.TestCase):
         server.stop()
         self.assertFalse(server.is_running())
 
+
+
+class RequestSizeTest(unittest.TestCase):
+    def test_long_week_is_sent_in_parts_under_server_limit(self):
+        moment = datetime(2026, 12, 11, tzinfo=timezone.utc)
+        articles = [Article(id=str(index), title=f"Новина {index}", link="", author="", source="Reactor",
+                            published=moment, text="довгий текст статті " * 2000)
+                    for index in range(5001)]
+        sizes = []
+
+        def post(path, payload):
+            sizes.append(len(json.dumps(payload, ensure_ascii=False).encode("utf-8")))
+            return {"matched": [str(i) for i in range(len(payload["articles"])) if i % 1000 == 0]}
+
+        client = CppRuleClient("http://127.0.0.1:1")
+        with mock.patch.object(client, "_post", side_effect=post):
+            matched = client.filter(articles, {"type": "keyword", "value": "python"})
+        self.assertEqual(len(sizes), 3)
+        self.assertTrue(all(size < 20 * 1024 * 1024 for size in sizes), sizes)
+        self.assertEqual([article.id for article in matched], ["0", "1000", "2000", "3000", "4000", "5000"])
+
+    def test_empty_list_still_checks_rule(self):
+        client = CppRuleClient("http://127.0.0.1:1")
+        with mock.patch.object(client, "_post", return_value={"matched": []}) as post:
+            self.assertEqual(client.filter([], {"type": "keyword", "value": "x"}), [])
+        self.assertEqual(post.call_count, 1)
+
+    def test_only_start_of_long_text_is_sent(self):
+        article = Article(id="1", title="Заголовок", link="", author="", source="DOU", published=None,
+                          text="а" * (MAX_TEXT * 3))
+        client = CppRuleClient("http://127.0.0.1:1")
+        with mock.patch.object(client, "_post", return_value={"groups": [["0"]]}) as post:
+            client.deduplicate([article], 2, 0.5)
+        sent = post.call_args.args[1]["articles"][0]["text"]
+        self.assertEqual(len(sent), len("заголовок ") + MAX_TEXT)
 
 if __name__ == "__main__":
     unittest.main()

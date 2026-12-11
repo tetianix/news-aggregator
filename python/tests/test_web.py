@@ -148,6 +148,22 @@ class MiniAppApiTest(unittest.IsolatedAsyncioTestCase):
                 article.content = content
                 self.assertEqual(reading_payload(article), {"content": shown, "partial": partial})
 
+    async def test_feed_footer_links_are_not_shown(self):
+        from app.web.payload import reading_payload
+        body = ("Перший абзац статті. " * 40).strip()
+        cases = [
+            (f"{body}\n\nRead full article\n\nComments", body),
+            (f"{body}\n\nThe post Реліз appeared first on DOU.", body),
+            (f"{body}\n\n12 comments", body),
+            (f"{body}\n\nVia the new API developers can now publish feeds in two formats at once.",
+             f"{body}\n\nVia the new API developers can now publish feeds in two formats at once."),
+        ]
+        for content, shown in cases:
+            with self.subTest(content=content[-20:]):
+                article = news("Новина", "DOU", 1)
+                article.content = content
+                self.assertEqual(reading_payload(article)["content"], shown)
+
     async def test_rejects_unknown_period(self):
         response = await self.client.get("/api/digest?period=month", headers=self.headers)
         self.assertEqual(response.status, 400)

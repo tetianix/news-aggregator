@@ -35,6 +35,18 @@ def rule_summary(rule: str) -> str:
     return f"<blockquote>{chips or escape(rule)}</blockquote>"
 
 
+def empty_digest(subscriber: Subscriber) -> str:
+    period = "день" if subscriber.period == "day" else "тиждень"
+    lines = [f"За {period} за твоїм правилом нічого не знайшлося.", rule_summary(subscriber.rule)]
+    if subscriber.period == "day":
+        lines.append("Можна збирати дайджест за тиждень: /period")
+    if len(rule_chips(subscriber.rule)) > 1 and " or " not in f" {subscriber.rule.lower()} ":
+        lines.append("Слова через пробіл мають бути в новині всі разом. Щоб підходило будь-яке, пиши між ними OR, "
+                     "а точну фразу бери в лапки.")
+    lines.append("Змінити правило: /rule")
+    return "\n".join(lines)
+
+
 def settings(subscriber: Subscriber) -> str:
     often = "щодня" if subscriber.period == "day" else "щотижня"
     when = f" о {subscriber.send_time}" if subscriber.send_time else ""
