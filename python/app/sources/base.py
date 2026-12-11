@@ -17,3 +17,6 @@ class FeedSource(ABC):
     @abstractmethod
     def fetch(self) -> List[Article]:
         pass
+
+    def status(self) -> str:
+        return ""

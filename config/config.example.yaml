@@ -5,24 +5,115 @@ sources:
   - name: AIN.UA
     type: rss
     url: https://ain.ua/feed/
+  - name: dev.ua
+    type: rss
+    url: https://dev.ua/rss
   - name: ITC.ua
     type: rss
     url: https://itc.ua/feed/
   - name: Mezha
     type: rss
     url: https://mezha.media/feed/
+  - name: Speka
+    type: rss
+    url: https://speka.ua/rss
+  - name: Українська правда
+    type: rss
+    url: https://www.pravda.com.ua/rss/view_news/
+  - name: Укрінформ
+    type: rss
+    url: https://www.ukrinform.ua/rss/block-lastnews
+  - name: NV
+    type: rss
+    url: https://nv.ua/ukr/rss/all.xml
+  - name: LB.ua
+    type: rss
+    url: https://lb.ua/rss/ukr/news.xml
+  - name: BBC Україна
+    type: rss
+    url: https://feeds.bbci.co.uk/ukrainian/rss.xml
+  - name: Kyiv Independent
+    type: rss
+    url: https://kyivindependent.com/news-archive/rss/
+  - name: BBC World
+    type: rss
+    url: https://feeds.bbci.co.uk/news/world/rss.xml
+  - name: The Guardian
+    type: rss
+    url: https://www.theguardian.com/world/rss
+  - name: New York Times
+    type: rss
+    url: https://rss.nytimes.com/services/xml/rss/nyt/World.xml
+  - name: Al Jazeera
+    type: rss
+    url: https://www.aljazeera.com/xml/rss/all.xml
+  - name: NPR
+    type: rss
+    url: https://feeds.npr.org/1001/rss.xml
+  - name: Euronews
+    type: rss
+    url: https://www.euronews.com/rss
   - name: Hacker News
     type: rss
     url: https://hnrss.org/frontpage
+  - name: TechCrunch
+    type: rss
+    url: https://techcrunch.com/feed/
+  - name: The Verge
+    type: atom
+    url: https://www.theverge.com/rss/index.xml
+  - name: Ars Technica
+    type: rss
+    url: https://feeds.arstechnica.com/arstechnica/index
+  - name: Engadget
+    type: rss
+    url: https://www.engadget.com/rss.xml
+  - name: NASA
+    type: rss
+    url: https://www.nasa.gov/feed/
+  - name: ScienceDaily
+    type: rss
+    url: https://www.sciencedaily.com/rss/all.xml
+  - name: Smithsonian
+    type: rss
+    url: https://www.smithsonianmag.com/rss/latest_articles/
+  - name: ESPN
+    type: rss
+    url: https://www.espn.com/espn/rss/news
+  - name: Guardian Culture
+    type: rss
+    url: https://www.theguardian.com/culture/rss
+  - name: GitHub Blog
+    type: rss
+    url: https://github.blog/feed/
+  - name: Stack Overflow Blog
+    type: rss
+    url: https://stackoverflow.blog/feed/
+  - name: Mozilla Hacks
+    type: rss
+    url: https://hacks.mozilla.org/feed/
+  - name: JetBrains Blog
+    type: rss
+    url: https://blog.jetbrains.com/feed/
   - name: Real Python
     type: atom
     url: https://realpython.com/atom.xml
   - name: CPython releases
     type: atom
     url: https://github.com/python/cpython/releases.atom
+  - name: Simon Willison
+    type: atom
+    url: https://simonwillison.net/atom/everything/
   - name: Daring Fireball
     type: json
     url: https://daringfireball.net/feeds/json
+  - name: JSON Feed
+    type: json
+    url: https://www.jsonfeed.org/feed.json
+
+channels:
+  - type: console
+  - type: telegram
 
 rules:
   - name: python-ai
@@ -35,10 +126,18 @@ dedup:
 digest:
   period: day
   group_by: source
+  max_articles: 20
 
-delivery:
-  telegram:
-    chat_id: ""
+bot:
+  timezone: Europe/Kyiv
 
 update:
   interval_minutes: 60
+
+storage:
+  path: data/news.db
+
+web:
+  url: ""
+  host: 127.0.0.1
+  port: 8090

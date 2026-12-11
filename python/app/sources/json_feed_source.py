@@ -15,15 +15,19 @@ class JsonFeedSource(HttpFeedSource):
         for item in feed.get("items", []):
             if not isinstance(item, dict):
                 continue
-            text = str(item.get("content_text") or self._clean_html(str(item.get("content_html") or "")) or item.get("summary") or "")
+            content_html = str(item.get("content_html") or "")
+            text = str(item.get("content_text") or self._clean_html(content_html) or item.get("summary") or "")
+            tags = item.get("tags") if isinstance(item.get("tags"), list) else []
             articles.append(Article(
-                id=str(item.get("id") or item.get("url", "")),
+                id=str(item.get("id") or item.get("url") or ""),
                 title=self._title(str(item.get("title") or ""), text),
                 link=str(item.get("url") or ""),
                 author=self._author(item, feed),
                 published=self._date(item.get("date_published") or item.get("date_modified")),
                 source=self.name,
                 text=text,
+                image=str(item.get("image") or item.get("banner_image") or self._first_image(content_html)),
+                tags=self._unique_tags([str(tag) for tag in tags]),
             ))
         return articles
 
@@ -32,6 +36,8 @@ class JsonFeedSource(HttpFeedSource):
         for authors in (item.get("authors"), feed.get("authors"), [item.get("author")], [feed.get("author")]):
             if isinstance(authors, list) and authors and isinstance(authors[0], dict) and authors[0].get("name"):
                 return str(authors[0]["name"])
+            if isinstance(authors, list) and authors and isinstance(authors[0], str) and authors[0].strip():
+                return authors[0].strip()
         return ""
 
     @staticmethod
