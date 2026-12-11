@@ -110,12 +110,6 @@ sources:
   - name: ТСН
     type: rss
     url: https://tsn.ua/rss/full.rss
-  - name: ЛІГА.Новини
-    type: rss
-    url: https://news.liga.net/ua/all/rss.xml
-  - name: MC.today
-    type: rss
-    url: https://mc.today/feed/
   - name: Viva
     type: rss
     url: https://viva.ua/rss
@@ -164,9 +158,6 @@ sources:
   - name: Who What Wear
     type: rss
     url: https://www.whowhatwear.com/rss
-  - name: People
-    type: rss
-    url: https://people.com/feed/
   - name: Just Jared
     type: rss
     url: https://www.justjared.com/feed/
