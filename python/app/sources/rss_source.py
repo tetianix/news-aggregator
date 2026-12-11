@@ -27,6 +27,7 @@ class RssSource(HttpFeedSource):
             link = self._text(item, f"{ns}link")
             description = self._text(item, f"{ns}description")
             text = self._clean_html(description)
+            content = self._readable(self._text(item, CONTENT_ENCODED)) or self._readable(description)
             articles.append(Article(
                 id=self._text(item, "guid") or link,
                 title=self._title(self._text(item, f"{ns}title"), text),
@@ -38,6 +39,7 @@ class RssSource(HttpFeedSource):
                 image=self._image(item, description),
                 tags=self._unique_tags([category.text or "" for category in item.findall("category")]),
                 comments=self._text(item, "comments"),
+                content=content,
             ))
         return articles
 

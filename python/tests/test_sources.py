@@ -76,6 +76,18 @@ class ParsersTest(unittest.TestCase):
         self.assertEqual(len(third.title), 300)
         self.assertEqual(first.id, "https://site.ua/news/1")
 
+    def test_full_text_keeps_paragraphs_for_reading(self):
+        data = """<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item><title>T</title>
+<description>Короткий опис</description>
+<content:encoded><![CDATA[<p>Перший &amp; абзац.</p><script>alert(1)</script><p>Другий<br>рядок</p>]]></content:encoded>
+</item><item><title>S</title><description>&lt;p&gt;Лише опис&lt;/p&gt;</description></item></channel></rss>""".encode()
+        source = RssSource("u", "X")
+        source._download = lambda: data
+        full, short = source.fetch()
+        self.assertEqual(full.text, "Короткий опис")
+        self.assertEqual(full.content, "Перший & абзац.\n\nДругий\n\nрядок")
+        self.assertEqual(short.content, "Лише опис")
+
     def test_broken_ids_and_ancient_dates(self):
         feed = b'{"items": [{"id": null, "title": "A", "url": null, "date_published": "0001-01-01T00:00:00+05:00"},' \
                b' {"id": null, "title": "B", "url": null}]}'

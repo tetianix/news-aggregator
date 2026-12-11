@@ -16,3 +16,4 @@ class Article:
     image: str = ""
     tags: List[str] = field(default_factory=list)
     comments: str = ""
+    content: str = ""

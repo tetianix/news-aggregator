@@ -33,7 +33,8 @@ class MiniAppBrowserTest(unittest.IsolatedAsyncioTestCase):
         moment = datetime.now(timezone.utc)
         ArticleRepository(self.database).save([
             Article(id=str(index), title=title, link=f"https://example.com/{index}", author="", source=source,
-                    published=moment - timedelta(hours=index + 1), text=text)
+                    published=moment - timedelta(hours=index + 1), text=text,
+                    content=f"Перший абзац про {text}.\n\nДругий абзац.")
             for index, (source, title, text) in enumerate([
                 ("DOU", "Python 3.15 вийшов", "python"),
                 ("DOU", "Python" + "о" * 200, "python"),
@@ -79,6 +80,16 @@ class MiniAppBrowserTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<img src=x onerror=alert(1)> python", titles)
         overflow = await self.page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         self.assertLessEqual(overflow, 0)
+
+        await self.page.locator(".item .title", has_text="Python 3.15 вийшов").click()
+        await self.page.wait_for_selector(".reader h1")
+        self.assertEqual(await self.page.inner_text(".reader h1"), "Python 3.15 вийшов")
+        self.assertEqual(await self.page.locator(".reader p").all_inner_texts(), ["Перший абзац про python.", "Другий абзац…"])
+        self.assertEqual(await self.page.inner_text(".site"), "Читати далі на сайті")
+        self.assertTrue(await self.page.locator(".tabs").is_hidden())
+        await self.page.get_by_role("button", name="‹ Назад до дайджесту").click()
+        await self.page.wait_for_selector(".item")
+        self.assertEqual(len(await self.titles()), 3)
 
         await self.page.get_by_role("button", name="тиждень", exact=True).click()
         await self.page.wait_for_function("document.querySelector('h1').textContent.includes('–')")

@@ -31,6 +31,7 @@ class AtomSource(HttpFeedSource):
                 image=self._image(entry, content),
                 tags=self._unique_tags([category.get("label") or category.get("term") or "" for category in entry.findall(f"{ATOM}category")]),
                 comments=self._link(entry, "replies"),
+                content=self._readable(content),
             ))
         return articles
 

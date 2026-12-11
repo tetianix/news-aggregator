@@ -22,6 +22,9 @@ HEADERS = {
 }
 MAX_BYTES = 10 * 1024 * 1024
 MAX_TITLE = 300
+MAX_CONTENT = 20000
+BLOCK_END = re.compile(r"</(p|div|li|h[1-6]|blockquote|figure|tr)>|<br\s*/?>", re.IGNORECASE)
+HIDDEN = re.compile(r"<(script|style|figcaption)[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
 ENTITY = re.compile(r"&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);")
 SIMPLE_TAG = re.compile(r"</?(b|i|em|strong|span|br|p|a|code|font|sup|sub)(\s[^>]*)?/?>", re.IGNORECASE)
 
@@ -45,7 +48,7 @@ class HttpFeedSource(FeedSource):
         return [self._tidy(article) for article in articles]
 
     def _tidy(self, article: Article) -> Article:
-        for name in ("title", "text", "author", "link", "image", "comments", "id"):
+        for name in ("title", "text", "content", "author", "link", "image", "comments", "id"):
             setattr(article, name, self._valid_text(getattr(article, name)))
         article.tags = [self._valid_text(tag) for tag in article.tags]
         article.title = self._clean_title(article.title)
@@ -90,6 +93,7 @@ class HttpFeedSource(FeedSource):
         except http.client.HTTPException:
             raise SourceError("сайт обірвав відповідь") from None
         except urllib.error.HTTPError as error:
+            error.close()
             raise SourceError(f"сайт відповів помилкою {error.code}") from None
         except urllib.error.URLError as error:
             if "timed out" in str(error.reason):
@@ -137,6 +141,13 @@ class HttpFeedSource(FeedSource):
     def _clean_html(value: str) -> str:
         text = re.sub(r"<[^>]+>", " ", value or "")
         return re.sub(r"\s+", " ", html.unescape(text)).strip()
+
+    @staticmethod
+    def _readable(value: str) -> str:
+        text = BLOCK_END.sub("\n\n", HIDDEN.sub(" ", value or ""))
+        text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+        paragraphs = (" ".join(part.split()) for part in text.split("\n\n"))
+        return "\n\n".join(part for part in paragraphs if part)[:MAX_CONTENT]
 
     @staticmethod
     def _first_image(value: str) -> str:

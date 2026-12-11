@@ -121,8 +121,32 @@ class MiniAppApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first["image"], "https://example.com/p.png")
         self.assertEqual(data["groups"][1]["articles"][0]["image"], "")
         self.assertTrue(first["snippet"].endswith("…"))
+        self.assertEqual(first["content"], ARTICLES[0].text.strip() + "…")
+        self.assertTrue(first["partial"])
         self.assertEqual((data["period_key"], data["duplicates"], data["can_send"]), ("week", 1, True))
         self.assertEqual(self.subscribers.get(42).name, "Таня")
+
+    async def test_reading_text_is_cut_at_a_paragraph(self):
+        from app.web.payload import READING, reading
+        long = news("Довга", "DOU", 1)
+        long.content = "\n\n".join(["абзац " * 100] * 30)
+        text = reading(long)
+        self.assertLessEqual(len(text), READING + 3)
+        self.assertTrue(text.endswith("\n\n…"))
+        self.assertNotIn("абзац а", text[-10:])
+
+    async def test_short_text_is_marked_as_partial(self):
+        from app.web.payload import reading_payload
+        cases = [
+            ("Реліз вийшов, ось головне [&hellip;]", "Реліз вийшов, ось головне…", True),
+            ("Лише короткий опис.", "Лише короткий опис…", True),
+            ("Повний абзац статті. " * 60, ("Повний абзац статті. " * 60).strip(), False),
+        ]
+        for content, shown, partial in cases:
+            with self.subTest(content=content[:20]):
+                article = news("Новина", "DOU", 1)
+                article.content = content
+                self.assertEqual(reading_payload(article), {"content": shown, "partial": partial})
 
     async def test_rejects_unknown_period(self):
         response = await self.client.get("/api/digest?period=month", headers=self.headers)
