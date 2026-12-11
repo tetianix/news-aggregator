@@ -16,7 +16,7 @@ from aiohttp import web
 from app.bot import texts
 from app.bridge.cpp_rule_client import RuleServerError
 from app.cache.database import now
-from app.cache.users import GROUPS, PERIODS, Subscriber, SubscriberRepository, parse_time
+from app.cache.users import GROUPS, Subscriber, SubscriberRepository
 from app.config import WebSettings
 from app.delivery.telegram_channel import TelegramDigestSender
 from app.filters.rule_parser import RuleParser, RuleSyntaxError
@@ -233,9 +233,7 @@ class FeedwiseBot:
         @router.message(CommandStart())
         async def start(message: Message) -> None:
             subscriber = self._subscriber(message)
-            if not subscriber.active:
-                subscriber.last_sent_at = now()
-            subscriber.active = True
+            subscriber.subscribe(now())
             self._subscribers.save(subscriber)
             await message.answer(texts.welcome(subscriber.name), parse_mode="HTML", reply_markup=main_keyboard())
             app = self._sender.keyboard()
@@ -287,7 +285,7 @@ class FeedwiseBot:
             except RuleSyntaxError as error:
                 await message.answer(f"У правилі помилка: {texts.escape(str(error))}", parse_mode="HTML")
                 return
-            subscriber.rule = command.args.strip()
+            subscriber.change_rule(command.args)
             self._subscribers.save(subscriber)
             await message.answer(f"Готово, правило змінено\n\n{texts.rule_summary(subscriber.rule)}", parse_mode="HTML")
 
@@ -305,12 +303,9 @@ class FeedwiseBot:
                 await callback.answer("Список сайтів змінився, відкрий /sources ще раз", show_alert=True)
                 return
             if value == "all":
-                subscriber.sources = []
+                subscriber.use_all_sources()
             else:
-                name = names[int(value)]
-                chosen = subscriber.sources or list(names)
-                chosen = [item for item in chosen if item != name] if name in chosen else chosen + [name]
-                subscriber.sources = [] if len(chosen) in (0, len(names)) else [item for item in names if item in chosen]
+                subscriber.toggle_source(names[int(value)], names)
             self._subscribers.save(subscriber)
             await callback.answer()
             await self._refresh_keyboard(callback, self._sources_keyboard(subscriber))
@@ -324,7 +319,7 @@ class FeedwiseBot:
         async def choose_period(callback: CallbackQuery) -> None:
             subscriber = self._caller(callback)
             value = callback.data.split(":", 1)[1]
-            subscriber.period = value if value in PERIODS else "day"
+            subscriber.choose_period(value)
             self._subscribers.save(subscriber)
             await callback.answer("Збережено")
             await self._refresh_keyboard(callback, self._period_keyboard(subscriber))
@@ -335,14 +330,11 @@ class FeedwiseBot:
             if not command.args:
                 await message.answer(time_text(subscriber))
                 return
-            if command.args.strip().lower() in ("off", "ні", "-"):
-                subscriber.send_time = ""
-            else:
-                try:
-                    subscriber.send_time = parse_time(command.args)
-                except ValueError as error:
-                    await message.answer(f"Не вийшло: {error}")
-                    return
+            try:
+                subscriber.set_send_time(command.args)
+            except ValueError as error:
+                await message.answer(f"Не вийшло: {error}")
+                return
             self._subscribers.save(subscriber)
             await message.answer(f"Готово, дайджест приходитиме {'о ' + subscriber.send_time if subscriber.send_time else 'у будь-який час'}.")
 
@@ -355,7 +347,7 @@ class FeedwiseBot:
         async def choose_group(callback: CallbackQuery) -> None:
             subscriber = self._caller(callback)
             value = callback.data.split(":", 1)[1]
-            subscriber.group_by = value if value in GROUPS else "source"
+            subscriber.choose_group(value)
             self._subscribers.save(subscriber)
             await callback.answer("Збережено")
             await self._refresh_keyboard(callback, self._group_keyboard(subscriber))
@@ -383,7 +375,7 @@ class FeedwiseBot:
         @router.message(Command("stop"))
         async def stop(message: Message) -> None:
             subscriber = self._subscriber(message)
-            subscriber.active = False
+            subscriber.unsubscribe()
             self._subscribers.save(subscriber)
             await message.answer("Підписку зупинено. Щоб повернутися, натисни /start.")
 

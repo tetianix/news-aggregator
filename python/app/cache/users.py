@@ -9,6 +9,7 @@ from app.cache.database import Database, from_text, now, to_text
 PERIODS = {"day": 1, "week": 7}
 SLACK = timedelta(minutes=5)
 GROUPS = {"source": "за сайтами", "topic": "за темами"}
+NO_TIME = ("off", "ні", "-")
 TIME = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 
 
@@ -30,6 +31,34 @@ class Subscriber:
     last_sent_at: Optional[datetime] = None
     send_time: str = ""
     group_by: str = "source"
+
+    def subscribe(self, moment: datetime) -> None:
+        if not self.active:
+            self.last_sent_at = moment
+        self.active = True
+
+    def unsubscribe(self) -> None:
+        self.active = False
+
+    def change_rule(self, rule: str) -> None:
+        self.rule = rule.strip()
+
+    def choose_period(self, period: str) -> None:
+        self.period = period if period in PERIODS else "day"
+
+    def choose_group(self, group_by: str) -> None:
+        self.group_by = group_by if group_by in GROUPS else "source"
+
+    def set_send_time(self, value: str) -> None:
+        self.send_time = "" if value.strip().lower() in NO_TIME else parse_time(value)
+
+    def use_all_sources(self) -> None:
+        self.sources = []
+
+    def toggle_source(self, name: str, all_names: List[str]) -> None:
+        chosen = self.sources or list(all_names)
+        chosen = [item for item in chosen if item != name] if name in chosen else chosen + [name]
+        self.sources = [] if len(chosen) in (0, len(all_names)) else [item for item in all_names if item in chosen]
 
     @property
     def period_days(self) -> int:

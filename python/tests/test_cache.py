@@ -91,6 +91,33 @@ class SubscriberTest(unittest.TestCase):
         repository.save(subscriber)
         self.assertEqual(repository.active(), [])
 
+    def test_changes_go_through_methods_that_check_values(self):
+        subscriber = Subscriber(chat_id=1, rule="python", active=False)
+        moment = datetime(2026, 12, 11, 9, tzinfo=timezone.utc)
+        subscriber.subscribe(moment)
+        self.assertEqual((subscriber.active, subscriber.last_sent_at), (True, moment))
+        subscriber.change_rule("  rust OR go  ")
+        subscriber.choose_period("year")
+        subscriber.choose_group("topic")
+        subscriber.set_send_time("9:05")
+        self.assertEqual((subscriber.rule, subscriber.period, subscriber.group_by, subscriber.send_time),
+                         ("rust OR go", "day", "topic", "09:05"))
+        subscriber.set_send_time("off")
+        self.assertEqual(subscriber.send_time, "")
+        with self.assertRaises(ValueError):
+            subscriber.set_send_time("25:00")
+        names = ["DOU", "AIN.UA", "Mezha"]
+        subscriber.toggle_source("DOU", names)
+        self.assertEqual(subscriber.sources, ["AIN.UA", "Mezha"])
+        subscriber.toggle_source("AIN.UA", names)
+        subscriber.toggle_source("Mezha", names)
+        self.assertEqual(subscriber.sources, [])
+        subscriber.toggle_source("Mezha", names)
+        subscriber.use_all_sources()
+        self.assertEqual(subscriber.sources, [])
+        subscriber.unsubscribe()
+        self.assertFalse(subscriber.active)
+
     def test_mark_sent_keeps_newer_changes(self):
         repository = SubscriberRepository(Database(":memory:"))
         repository.save(Subscriber(chat_id=1, rule="python"))
