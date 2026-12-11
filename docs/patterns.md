@@ -160,7 +160,7 @@ classDiagram
 
 ## Strategy (поведінковий)
 
-Той самий дайджест виводиться простим текстом у консоль і з HTML-розміткою в Telegram. `Digest.render` отримує об'єкт стилю і викликає його методи `bold`, `link`, `escape`, тому формування тексту написане один раз.
+Той самий дайджест виводиться простим текстом у консоль і з HTML-розміткою в Telegram. `Digest.render` отримує об'єкт стилю типу `DigestStyle` (абстрактний клас) і викликає його методи `bold`, `link`, `escape`, тому формування тексту написане один раз. `PlainStyle` і `HtmlStyle` реалізують цей інтерфейс незалежно один від одного.
 
 ```mermaid
 classDiagram
@@ -169,6 +169,14 @@ classDiagram
         +render(style) str
         +to_text() str
         +to_html() str
+    }
+    class DigestStyle {
+        <<abstract>>
+        +escape(text)* str
+        +bold(text)* str
+        +code(text)* str
+        +link(title, url)* str
+        +comments(url)* str
     }
     class PlainStyle {
         +escape(text) str
@@ -186,8 +194,9 @@ classDiagram
     }
     class ConsoleChannel
     class TelegramDigestSender
-    Digest ..> PlainStyle : використовує
-    PlainStyle <|-- HtmlStyle
+    Digest ..> DigestStyle : використовує
+    DigestStyle <|-- PlainStyle
+    DigestStyle <|-- HtmlStyle
     ConsoleChannel ..> Digest : to_text()
     TelegramDigestSender ..> Digest : to_html()
 ```
