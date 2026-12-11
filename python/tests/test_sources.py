@@ -157,7 +157,9 @@ class DownloadTest(unittest.TestCase):
     def test_limits(self):
         cases = [(FakeResponse(b"<rss>" + b" " * (11 * 1024 * 1024)), 2, "завелика"),
                  (FakeResponse(b"<rss>" * 300000, delay=0.05), 0.1, "повільно"),
-                 (FakeResponse(b"<html><body><p>Not a feed</p></body></html>"), 2, "не ту стрічку")]
+                 (FakeResponse(b"<html><body><p>Not a feed</p></body></html>"), 2, "не ту стрічку"),
+                 (FakeResponse(b""), 2, "порожню відповідь"),
+                 (FakeResponse(b"  \n"), 2, "порожню відповідь")]
         for response, timeout, message in cases:
             with self.subTest(message=message):
                 with self.assertRaisesRegex(SourceError, message):
