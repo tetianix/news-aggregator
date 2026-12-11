@@ -110,6 +110,123 @@ sources:
   - name: JSON Feed
     type: json
     url: https://www.jsonfeed.org/feed.json
+  - name: ТСН
+    type: rss
+    url: https://tsn.ua/rss/full.rss
+  - name: ЛІГА.Новини
+    type: rss
+    url: https://news.liga.net/ua/all/rss.xml
+  - name: MC.today
+    type: rss
+    url: https://mc.today/feed/
+  - name: Viva
+    type: rss
+    url: https://viva.ua/rss
+  - name: Читомо
+    type: rss
+    url: https://chytomo.com/feed/
+  - name: Book Riot
+    type: rss
+    url: https://bookriot.com/feed/
+  - name: Literary Hub
+    type: rss
+    url: https://lithub.com/feed/
+  - name: Reactor
+    type: rss
+    url: https://reactormag.com/feed/
+  - name: NPR Books
+    type: rss
+    url: https://feeds.npr.org/1032/rss.xml
+  - name: Allure
+    type: rss
+    url: https://www.allure.com/feed/rss
+  - name: Glamour
+    type: rss
+    url: https://www.glamour.com/feed/rss
+  - name: Teen Vogue
+    type: rss
+    url: https://www.teenvogue.com/feed/rss
+  - name: Vogue
+    type: rss
+    url: https://www.vogue.com/feed/rss
+  - name: ELLE Beauty
+    type: rss
+    url: https://www.elle.com/rss/beauty.xml
+  - name: "Harper's Bazaar"
+    type: rss
+    url: https://www.harpersbazaar.com/rss/all.xml/
+  - name: Cosmopolitan
+    type: rss
+    url: https://www.cosmopolitan.com/rss/all.xml/
+  - name: Glossy
+    type: rss
+    url: https://www.glossy.co/feed/
+  - name: Fashionista
+    type: rss
+    url: https://fashionista.com/.rss/full/
+  - name: Who What Wear
+    type: rss
+    url: https://www.whowhatwear.com/rss
+  - name: People
+    type: rss
+    url: https://people.com/feed/
+  - name: Just Jared
+    type: rss
+    url: https://www.justjared.com/feed/
+  - name: TMZ
+    type: rss
+    url: https://www.tmz.com/rss.xml
+  - name: "HELLO!"
+    type: rss
+    url: https://www.hellomagazine.com/rss/
+  - name: Perez Hilton
+    type: rss
+    url: https://perezhilton.com/feed/
+  - name: Screen Rant
+    type: rss
+    url: https://screenrant.com/feed/
+  - name: Collider
+    type: rss
+    url: https://collider.com/feed/
+  - name: "/Film"
+    type: rss
+    url: https://www.slashfilm.com/feed/
+  - name: Den of Geek
+    type: rss
+    url: https://www.denofgeek.com/feed/
+  - name: Stereogum
+    type: rss
+    url: https://www.stereogum.com/feed/
+  - name: IGN
+    type: rss
+    url: https://feeds.feedburner.com/ign/all
+  - name: Kotaku
+    type: rss
+    url: https://kotaku.com/rss
+  - name: PC Gamer
+    type: rss
+    url: https://www.pcgamer.com/rss/
+  - name: Quanta Magazine
+    type: rss
+    url: https://www.quantamagazine.org/feed/
+  - name: Phys.org
+    type: rss
+    url: https://phys.org/rss-feed/
+  - name: Psyche
+    type: rss
+    url: https://psyche.co/feed
+  - name: Atlas Obscura
+    type: rss
+    url: https://www.atlasobscura.com/feeds/latest
+  - name: Dezeen
+    type: rss
+    url: https://www.dezeen.com/feed/
+  - name: Colossal
+    type: rss
+    url: https://www.thisiscolossal.com/feed/
+  - name: The Kitchn
+    type: rss
+    url: https://www.thekitchn.com/main.rss
 
 channels:
   - type: console

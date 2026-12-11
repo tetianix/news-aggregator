@@ -44,8 +44,14 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m unittest discover tests
 
-if [ ! -f "$APP_DIR/config/config.yaml" ]; then
-    cp "$APP_DIR/config/config.example.yaml" "$APP_DIR/config/config.yaml"
+CONFIG="$APP_DIR/config/config.yaml"
+EXAMPLE="$APP_DIR/config/config.example.yaml"
+if [ ! -f "$CONFIG" ]; then
+    cp "$EXAMPLE" "$CONFIG"
+elif ! cmp -s "$EXAMPLE" "$CONFIG" && git -C "$APP_DIR" rev-parse -q --verify ORIG_HEAD >/dev/null \
+        && git -C "$APP_DIR" show ORIG_HEAD:config/config.example.yaml 2>/dev/null | cmp -s - "$CONFIG"; then
+    cp "$EXAMPLE" "$CONFIG"
+    echo "config.yaml не змінювали вручну, тому його оновлено з config.example.yaml"
 fi
 .venv/bin/python -c "from app.config import load_config; load_config([])"
 
