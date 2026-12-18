@@ -611,6 +611,8 @@ class NewsService:
 
 Повний код застосунку розміщено в репозиторії на GitHub. Нижче наведено найважливіші частини.
 
+Адреса репозиторію: https://github.com/tetianix/news-aggregator.
+
 Лістинг Б.1. Правила Composite (C++)
 
 Файл `cpp/include/composite_rule.h`
